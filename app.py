@@ -2,21 +2,15 @@
 import os
 import sqlite3
 import logging
+from contextlib import contextmanager
 from functools import wraps
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from flask import (
-    Flask,
-    render_template,
-    request,
-    redirect,
-    url_for,
-    session,
-    jsonify,
-    flash
+    Flask, render_template, request, redirect,
+    url_for, session, jsonify, flash
 )
-
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 
@@ -28,7 +22,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-DATABASE = os.path.join(BASE_DIR, "instance", "empreende.db")
+INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
+DATABASE = os.path.join(INSTANCE_DIR, "empreende.db")
+
+os.makedirs(INSTANCE_DIR, exist_ok=True)
 
 app = Flask(
     __name__,
@@ -36,35 +33,53 @@ app = Flask(
     static_folder="static"
 )
 
-app.config["SECRET_KEY"] = os.getenv(
-    "SECRET_KEY",
-    "empreendeja-chave-local-altere-em-producao"
+app.config.update(
+    SECRET_KEY=os.getenv(
+        "SECRET_KEY",
+        "empreendeja-chave-local-altere-em-producao"
+    ),
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "0") == "1"
 )
-
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+BANCO_INICIALIZADO = False
+
 
 # ============================================================
-# BANCO DE DADOS SQLITE
+# CONEXÃO SQLITE
 # ============================================================
 
+@contextmanager
 def conectar_banco():
-    os.makedirs(os.path.dirname(DATABASE), exist_ok=True)
-
-    conn = sqlite3.connect(DATABASE)
+    conn = sqlite3.connect(DATABASE, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
 
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def inicializar_banco():
-    with conectar_banco() as conn:
+    global BANCO_INICIALIZADO
 
+    if BANCO_INICIALIZADO:
+        return
+
+    os.makedirs(INSTANCE_DIR, exist_ok=True)
+
+    with conectar_banco() as conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS empresas (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -84,8 +99,7 @@ def inicializar_banco():
                 perfil TEXT DEFAULT 'admin',
                 ativo INTEGER DEFAULT 1,
                 criado_em TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id)
-                    REFERENCES empresas(id)
+                FOREIGN KEY (empresa_id) REFERENCES empresas(id)
             );
 
             CREATE TABLE IF NOT EXISTS clientes (
@@ -97,8 +111,7 @@ def inicializar_banco():
                 endereco TEXT,
                 observacoes TEXT,
                 criado_em TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id)
-                    REFERENCES empresas(id)
+                FOREIGN KEY (empresa_id) REFERENCES empresas(id)
             );
 
             CREATE TABLE IF NOT EXISTS produtos (
@@ -112,8 +125,7 @@ def inicializar_banco():
                 preco REAL DEFAULT 0,
                 estoque_minimo REAL DEFAULT 0,
                 criado_em TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id)
-                    REFERENCES empresas(id)
+                FOREIGN KEY (empresa_id) REFERENCES empresas(id)
             );
 
             CREATE TABLE IF NOT EXISTS pedidos (
@@ -127,12 +139,9 @@ def inicializar_banco():
                 total REAL DEFAULT 0,
                 status TEXT DEFAULT 'concluido',
                 data TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id)
-                    REFERENCES empresas(id),
-                FOREIGN KEY (cliente_id)
-                    REFERENCES clientes(id),
-                FOREIGN KEY (produto_id)
-                    REFERENCES produtos(id)
+                FOREIGN KEY (empresa_id) REFERENCES empresas(id),
+                FOREIGN KEY (cliente_id) REFERENCES clientes(id),
+                FOREIGN KEY (produto_id) REFERENCES produtos(id)
             );
 
             CREATE TABLE IF NOT EXISTS despesas (
@@ -142,8 +151,7 @@ def inicializar_banco():
                 categoria TEXT,
                 valor REAL DEFAULT 0,
                 data TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id)
-                    REFERENCES empresas(id)
+                FOREIGN KEY (empresa_id) REFERENCES empresas(id)
             );
 
             CREATE TABLE IF NOT EXISTS conversas (
@@ -153,10 +161,8 @@ def inicializar_banco():
                 pergunta TEXT NOT NULL,
                 resposta TEXT,
                 data TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id)
-                    REFERENCES empresas(id),
-                FOREIGN KEY (usuario_id)
-                    REFERENCES usuarios(id)
+                FOREIGN KEY (empresa_id) REFERENCES empresas(id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
             );
 
             CREATE INDEX IF NOT EXISTS idx_usuarios_empresa
@@ -175,7 +181,13 @@ def inicializar_banco():
                 ON despesas(empresa_id);
         """)
 
-        conn.commit()
+    BANCO_INICIALIZADO = True
+    logger.info("Banco SQLite inicializado: %s", DATABASE)
+
+
+@app.before_request
+def preparar_banco():
+    inicializar_banco()
 
 
 # ============================================================
@@ -192,6 +204,10 @@ def usuario_atual():
     }
 
 
+def empresa_id():
+    return session.get("empresa_id")
+
+
 def exigir_login():
     def decorator(func):
         @wraps(func)
@@ -206,9 +222,19 @@ def exigir_login():
                 return redirect(url_for("login"))
 
             return func(*args, **kwargs)
-
         return wrapper
     return decorator
+
+
+def obter_json():
+    return request.get_json(silent=True) or {}
+
+
+def resposta_erro(mensagem, status=400):
+    return jsonify({
+        "sucesso": False,
+        "erro": mensagem
+    }), status
 
 
 def valor_decimal(valor, padrao=0):
@@ -227,23 +253,8 @@ def valor_decimal(valor, padrao=0):
         return float(padrao)
 
 
-def obter_json():
-    return request.get_json(silent=True) or {}
-
-
-def resposta_erro(mensagem, status=400):
-    return jsonify({
-        "sucesso": False,
-        "erro": mensagem
-    }), status
-
-
-def empresa_id():
-    return session.get("empresa_id")
-
-
 # ============================================================
-# AUTENTICAÇÃO
+# INÍCIO
 # ============================================================
 
 @app.route("/")
@@ -254,8 +265,15 @@ def inicio():
     return redirect(url_for("login"))
 
 
+# ============================================================
+# LOGIN
+# ============================================================
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
+
+    if session.get("usuario_id") and request.method == "GET":
+        return redirect(url_for("dashboard"))
 
     if request.method == "POST":
 
@@ -267,7 +285,6 @@ def login():
             return render_template("login.html")
 
         with conectar_banco() as conn:
-
             usuario = conn.execute("""
                 SELECT *
                 FROM usuarios
@@ -278,7 +295,6 @@ def login():
         if usuario and check_password_hash(
             usuario["senha_hash"], senha
         ):
-
             session.clear()
 
             session["usuario_id"] = usuario["id"]
@@ -287,6 +303,10 @@ def login():
             session["email"] = usuario["email"]
             session["perfil"] = usuario["perfil"]
 
+            # Mantém a sessão por até 30 dias.
+            session.permanent = True
+
+            flash("Login realizado com sucesso!", "sucesso")
             return redirect(url_for("dashboard"))
 
         flash("E-mail ou senha incorretos.", "erro")
@@ -294,17 +314,17 @@ def login():
     return render_template("login.html")
 
 
+# ============================================================
+# CADASTRO
+# ============================================================
+
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
 
     if request.method == "POST":
 
         nome = request.form.get("nome", "").strip()
-        empresa = request.form.get(
-            "empresa",
-            nome
-        ).strip()
-
+        empresa = request.form.get("empresa", nome).strip()
         email = request.form.get("email", "").strip().lower()
         senha = request.form.get("senha", "")
 
@@ -319,7 +339,6 @@ def cadastro():
         senha_hash = generate_password_hash(senha)
 
         try:
-
             with conectar_banco() as conn:
 
                 cursor = conn.execute("""
@@ -345,30 +364,40 @@ def cadastro():
                     senha_hash
                 ))
 
-                conn.commit()
-
-            flash("Cadastro realizado. Faça seu login.", "sucesso")
+            flash(
+                "Cadastro realizado com sucesso! Faça seu login.",
+                "sucesso"
+            )
             return redirect(url_for("login"))
 
         except sqlite3.IntegrityError:
             flash("Este e-mail já está cadastrado.", "erro")
 
         except Exception:
-            logger.exception("Erro no cadastro.")
+            logger.exception("Erro durante o cadastro.")
             flash("Não foi possível concluir o cadastro.", "erro")
 
     return render_template("cadastro.html")
 
 
+# ============================================================
+# SAIR E RECUPERAÇÃO DE SENHA
+# ============================================================
+
 @app.route("/sair")
 def sair():
     session.clear()
+    flash("Você saiu do sistema.", "sucesso")
     return redirect(url_for("login"))
 
 
 @app.route("/esqueci-senha")
 def esqueci_senha():
-    return render_template("login.html")
+    flash(
+        "A recuperação de senha ainda não está configurada.",
+        "aviso"
+    )
+    return redirect(url_for("login"))
 
 
 # ============================================================
@@ -378,7 +407,6 @@ def esqueci_senha():
 @app.route("/dashboard")
 @exigir_login()
 def dashboard():
-
     return render_template(
         "index.html",
         nome=session.get("nome", "Usuário"),
@@ -390,7 +418,6 @@ def dashboard():
 @app.route("/api/me")
 @exigir_login()
 def api_me():
-
     return jsonify({
         "sucesso": True,
         "usuario": usuario_atual()
@@ -405,13 +432,13 @@ def api_dashboard():
 
     with conectar_banco() as conn:
 
-        total_clientes = conn.execute("""
+        clientes = conn.execute("""
             SELECT COUNT(*) AS total
             FROM clientes
             WHERE empresa_id = ?
         """, (eid,)).fetchone()["total"]
 
-        total_produtos = conn.execute("""
+        produtos = conn.execute("""
             SELECT COUNT(*) AS total
             FROM produtos
             WHERE empresa_id = ?
@@ -448,16 +475,14 @@ def api_dashboard():
     return jsonify({
         "sucesso": True,
         "indicadores": {
-            "clientes": total_clientes,
-            "produtos": total_produtos,
+            "clientes": clientes,
+            "produtos": produtos,
             "estoque_baixo": estoque_baixo,
             "vendas": vendas,
             "despesas": despesas,
             "saldo": vendas - despesas
         },
-        "pedidos_recentes": [
-            dict(p) for p in pedidos
-        ]
+        "pedidos_recentes": [dict(p) for p in pedidos]
     })
 
 
@@ -472,35 +497,27 @@ def api_clientes():
     eid = empresa_id()
 
     if request.method == "GET":
-
         with conectar_banco() as conn:
-
-            clientes = conn.execute("""
+            registros = conn.execute("""
                 SELECT *
                 FROM clientes
                 WHERE empresa_id = ?
                 ORDER BY id DESC
             """, (eid,)).fetchall()
 
-        return jsonify([dict(c) for c in clientes])
+        return jsonify([dict(c) for c in registros])
 
     dados = obter_json()
-
     nome = str(dados.get("nome", "")).strip()
 
     if not nome:
         return resposta_erro("Informe o nome do cliente.")
 
     with conectar_banco() as conn:
-
         cursor = conn.execute("""
             INSERT INTO clientes (
-                empresa_id,
-                nome,
-                email,
-                telefone,
-                endereco,
-                observacoes
+                empresa_id, nome, email, telefone,
+                endereco, observacoes
             )
             VALUES (?, ?, ?, ?, ?, ?)
         """, (
@@ -513,7 +530,6 @@ def api_clientes():
         ))
 
         novo_id = cursor.lastrowid
-        conn.commit()
 
     return jsonify({
         "sucesso": True,
@@ -531,7 +547,7 @@ def api_cliente_individual(id):
     with conectar_banco() as conn:
 
         cliente = conn.execute("""
-            SELECT id
+            SELECT *
             FROM clientes
             WHERE id = ? AND empresa_id = ?
         """, (id, eid)).fetchone()
@@ -540,13 +556,10 @@ def api_cliente_individual(id):
             return resposta_erro("Cliente não encontrado.", 404)
 
         if request.method == "DELETE":
-
             conn.execute("""
                 DELETE FROM clientes
                 WHERE id = ? AND empresa_id = ?
             """, (id, eid))
-
-            conn.commit()
 
             return jsonify({
                 "sucesso": True,
@@ -554,7 +567,6 @@ def api_cliente_individual(id):
             })
 
         dados = obter_json()
-
         nome = str(dados.get("nome", "")).strip()
 
         if not nome:
@@ -578,8 +590,6 @@ def api_cliente_individual(id):
             eid
         ))
 
-        conn.commit()
-
     return jsonify({
         "sucesso": True,
         "mensagem": "Cliente atualizado."
@@ -597,20 +607,17 @@ def api_produtos():
     eid = empresa_id()
 
     if request.method == "GET":
-
         with conectar_banco() as conn:
-
-            produtos = conn.execute("""
+            registros = conn.execute("""
                 SELECT *
                 FROM produtos
                 WHERE empresa_id = ?
                 ORDER BY id DESC
             """, (eid,)).fetchall()
 
-        return jsonify([dict(p) for p in produtos])
+        return jsonify([dict(p) for p in registros])
 
     dados = obter_json()
-
     nome = str(dados.get("nome", "")).strip()
 
     if not nome:
@@ -625,17 +632,10 @@ def api_produtos():
         return resposta_erro("Os valores não podem ser negativos.")
 
     with conectar_banco() as conn:
-
         cursor = conn.execute("""
             INSERT INTO produtos (
-                empresa_id,
-                nome,
-                descricao,
-                categoria,
-                quantidade,
-                custo,
-                preco,
-                estoque_minimo
+                empresa_id, nome, descricao, categoria,
+                quantidade, custo, preco, estoque_minimo
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (
@@ -650,7 +650,6 @@ def api_produtos():
         ))
 
         novo_id = cursor.lastrowid
-        conn.commit()
 
     return jsonify({
         "sucesso": True,
@@ -677,13 +676,10 @@ def api_produto_individual(id):
             return resposta_erro("Produto não encontrado.", 404)
 
         if request.method == "DELETE":
-
             conn.execute("""
                 DELETE FROM produtos
                 WHERE id = ? AND empresa_id = ?
             """, (id, eid))
-
-            conn.commit()
 
             return jsonify({
                 "sucesso": True,
@@ -691,20 +687,16 @@ def api_produto_individual(id):
             })
 
         dados = obter_json()
-
         nome = str(dados.get("nome", "")).strip()
 
         if not nome:
             return resposta_erro("Informe o nome do produto.")
 
         quantidade = valor_decimal(
-            dados.get("quantidade"),
-            produto["quantidade"]
+            dados.get("quantidade"), produto["quantidade"]
         )
-
         custo = valor_decimal(dados.get("custo"), produto["custo"])
         preco = valor_decimal(dados.get("preco"), produto["preco"])
-
         estoque_minimo = valor_decimal(
             dados.get("estoque_minimo"),
             produto["estoque_minimo"]
@@ -735,8 +727,6 @@ def api_produto_individual(id):
             eid
         ))
 
-        conn.commit()
-
     return jsonify({
         "sucesso": True,
         "mensagem": "Produto atualizado."
@@ -744,7 +734,7 @@ def api_produto_individual(id):
 
 
 # ============================================================
-# PEDIDOS / VENDAS
+# PEDIDOS E VENDAS
 # ============================================================
 
 @app.route("/api/pedidos", methods=["GET", "POST"])
@@ -754,25 +744,21 @@ def api_pedidos():
     eid = empresa_id()
 
     if request.method == "GET":
-
         with conectar_banco() as conn:
-
-            pedidos = conn.execute("""
+            registros = conn.execute("""
                 SELECT *
                 FROM pedidos
                 WHERE empresa_id = ?
                 ORDER BY id DESC
             """, (eid,)).fetchall()
 
-        return jsonify([dict(p) for p in pedidos])
+        return jsonify([dict(p) for p in registros])
 
     dados = obter_json()
 
     produto_id = dados.get("produto_id")
     cliente_id = dados.get("cliente_id")
-
     nome_produto = str(dados.get("produto", "")).strip()
-
     quantidade = valor_decimal(dados.get("quantidade"), 1)
 
     if quantidade <= 0:
@@ -783,7 +769,6 @@ def api_pedidos():
         produto = None
 
         if produto_id:
-
             produto = conn.execute("""
                 SELECT *
                 FROM produtos
@@ -791,7 +776,6 @@ def api_pedidos():
             """, (produto_id, eid)).fetchone()
 
         elif nome_produto:
-
             produto = conn.execute("""
                 SELECT *
                 FROM produtos
@@ -807,7 +791,6 @@ def api_pedidos():
             return resposta_erro("Estoque insuficiente.")
 
         if cliente_id:
-
             cliente = conn.execute("""
                 SELECT id
                 FROM clientes
@@ -823,22 +806,16 @@ def api_pedidos():
         )
 
         if valor_unitario < 0:
-            return resposta_erro("O valor unitário não pode ser negativo.")
+            return resposta_erro("Valor unitário inválido.")
 
         total = quantidade * valor_unitario
 
         conn.execute("""
             INSERT INTO pedidos (
-                empresa_id,
-                cliente_id,
-                produto_id,
-                produto,
-                quantidade,
-                valor_unitario,
-                total,
-                status
+                empresa_id, cliente_id, produto_id, produto,
+                quantidade, valor_unitario, total, status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'concluido')
         """, (
             eid,
             cliente_id,
@@ -846,8 +823,7 @@ def api_pedidos():
             produto["nome"],
             quantidade,
             valor_unitario,
-            total,
-            "concluido"
+            total
         ))
 
         conn.execute("""
@@ -855,8 +831,6 @@ def api_pedidos():
             SET quantidade = quantidade - ?
             WHERE id = ? AND empresa_id = ?
         """, (quantidade, produto["id"], eid))
-
-        conn.commit()
 
     return jsonify({
         "sucesso": True,
@@ -883,7 +857,6 @@ def api_pedido_individual(id):
             return resposta_erro("Pedido não encontrado.", 404)
 
         if pedido["produto_id"]:
-
             conn.execute("""
                 UPDATE produtos
                 SET quantidade = quantidade + ?
@@ -899,8 +872,6 @@ def api_pedido_individual(id):
             WHERE id = ? AND empresa_id = ?
         """, (id, eid))
 
-        conn.commit()
-
     return jsonify({
         "sucesso": True,
         "mensagem": "Pedido removido e estoque restaurado."
@@ -908,7 +879,7 @@ def api_pedido_individual(id):
 
 
 # ============================================================
-# DESPESAS / FINANCEIRO
+# DESPESAS
 # ============================================================
 
 @app.route("/api/despesas", methods=["GET", "POST"])
@@ -918,20 +889,17 @@ def api_despesas():
     eid = empresa_id()
 
     if request.method == "GET":
-
         with conectar_banco() as conn:
-
-            despesas = conn.execute("""
+            registros = conn.execute("""
                 SELECT *
                 FROM despesas
                 WHERE empresa_id = ?
                 ORDER BY id DESC
             """, (eid,)).fetchall()
 
-        return jsonify([dict(d) for d in despesas])
+        return jsonify([dict(d) for d in registros])
 
     dados = obter_json()
-
     descricao = str(dados.get("descricao", "")).strip()
     valor = valor_decimal(dados.get("valor"))
 
@@ -944,14 +912,9 @@ def api_despesas():
     data = dados.get("data") or datetime.now().strftime("%Y-%m-%d")
 
     with conectar_banco() as conn:
-
         cursor = conn.execute("""
             INSERT INTO despesas (
-                empresa_id,
-                descricao,
-                categoria,
-                valor,
-                data
+                empresa_id, descricao, categoria, valor, data
             )
             VALUES (?, ?, ?, ?, ?)
         """, (
@@ -963,7 +926,6 @@ def api_despesas():
         ))
 
         novo_id = cursor.lastrowid
-        conn.commit()
 
     return jsonify({
         "sucesso": True,
@@ -990,13 +952,10 @@ def api_despesa_individual(id):
             return resposta_erro("Despesa não encontrada.", 404)
 
         if request.method == "DELETE":
-
             conn.execute("""
                 DELETE FROM despesas
                 WHERE id = ? AND empresa_id = ?
             """, (id, eid))
-
-            conn.commit()
 
             return jsonify({
                 "sucesso": True,
@@ -1033,8 +992,6 @@ def api_despesa_individual(id):
             eid
         ))
 
-        conn.commit()
-
     return jsonify({
         "sucesso": True,
         "mensagem": "Despesa atualizada."
@@ -1042,7 +999,7 @@ def api_despesa_individual(id):
 
 
 # ============================================================
-# PROFESSOR IA / CONVERSAS
+# PROFESSOR IA / HISTÓRICO DE CONVERSAS
 # ============================================================
 
 @app.route("/api/conversas", methods=["GET", "POST"])
@@ -1053,10 +1010,8 @@ def api_conversas():
     uid = session.get("usuario_id")
 
     if request.method == "GET":
-
         with conectar_banco() as conn:
-
-            conversas = conn.execute("""
+            registros = conn.execute("""
                 SELECT *
                 FROM conversas
                 WHERE empresa_id = ?
@@ -1064,10 +1019,9 @@ def api_conversas():
                 ORDER BY id DESC
             """, (eid, uid)).fetchall()
 
-        return jsonify([dict(c) for c in conversas])
+        return jsonify([dict(c) for c in registros])
 
     dados = obter_json()
-
     pergunta = str(dados.get("pergunta", "")).strip()
     resposta = str(dados.get("resposta", "")).strip()
 
@@ -1075,24 +1029,14 @@ def api_conversas():
         return resposta_erro("Informe sua pergunta.")
 
     with conectar_banco() as conn:
-
         cursor = conn.execute("""
             INSERT INTO conversas (
-                empresa_id,
-                usuario_id,
-                pergunta,
-                resposta
+                empresa_id, usuario_id, pergunta, resposta
             )
             VALUES (?, ?, ?, ?)
-        """, (
-            eid,
-            uid,
-            pergunta,
-            resposta
-        ))
+        """, (eid, uid, pergunta, resposta))
 
         novo_id = cursor.lastrowid
-        conn.commit()
 
     return jsonify({
         "sucesso": True,
@@ -1126,7 +1070,7 @@ def erro_interno(error):
 
 
 # ============================================================
-# INICIALIZAÇÃO
+# EXECUÇÃO
 # ============================================================
 
 if __name__ == "__main__":
