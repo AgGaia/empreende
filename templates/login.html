@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -6,139 +7,214 @@
 <meta name="theme-color" content="#080e1b">
 <meta name="description" content="EmpreendeJá - Plataforma inteligente de gestão empresarial.">
 <title>Entrar | EmpreendeJá</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
 <style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: 'Inter', 'DM Sans', sans-serif; background: #080e1b; color: #fff; min-height: 100vh; }
-.auth-container { display: grid; grid-template-columns: 1.1fr 1fr; min-height: 100vh; }
-.auth-presentation { padding: 48px 56px 32px; display: flex; flex-direction: column; justify-content: space-between; background: radial-gradient(600px 400px at 20% 20%, rgba(37,99,235,.35), transparent), linear-gradient(180deg, #0a1226, #080e1b); }
-.brand { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
-.brand-icon { width: 42px; height: 42px; border-radius: 12px; background: #2563eb; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #fff; }
-.brand-highlight { color: #3b82f6; }
-.presentation-content { max-width: 520px; }
-.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #93c5fd; background: rgba(59,130,246,.15); padding: 8px 12px; border-radius: 100px; border: 1px solid rgba(59,130,246,.3); }
-.status-dot { width: 7px; height: 7px; background: #22c55e; border-radius: 50%; display: inline-block; }
-.presentation-content h1 { font-size: 52px; line-height: 1.05; letter-spacing: -1.5px; margin: 28px 0 18px; font-weight: 800; }
-.presentation-content h1 span { color: #60a5fa; display: block; }
-.presentation-content > p { font-size: 17px; line-height: 1.6; color: #cbd5e1; margin-bottom: 36px; }
-.feature-list { display: flex; flex-direction: column; gap: 18px; }
-.feature-item { display: flex; gap: 14px; align-items: flex-start; }
-.feature-icon { width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); display: grid; place-items: center; font-size: 20px; }
-.feature-item strong { display: block; font-size: 15px; margin-bottom: 3px; }
-.feature-item small { color: #94a3b8; font-size: 13.5px; line-height: 1.4; }
-.presentation-footer { display: flex; justify-content: space-between; color: #64748b; font-size: 12.5px; }
-.auth-form-section { background: #f1f5f9; display: grid; place-items: center; padding: 32px 24px; }
-.auth-card { background: #fff; color: #0f172a; width: 100%; max-width: 440px; padding: 36px 32px; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.15); }
-.mobile-brand { display: none; }
-.auth-tag { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #2563eb; }
-.auth-heading h2 { font-size: 28px; margin: 10px 0 8px; letter-spacing: -0.5px; }
-.auth-heading p { color: #64748b; font-size: 14px; line-height: 1.5; margin-bottom: 26px; }
-.form-group { margin-bottom: 18px; }
-.form-group label { font-size: 13.5px; font-weight: 600; display: block; margin-bottom: 8px; }
-.password-label { display: flex; justify-content: space-between; }
-.input-wrapper { display: flex; align-items: center; gap: 10px; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 0 14px; background: #fff; transition: .2s; }
-.input-wrapper:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
-.input-wrapper input { border: none; outline: none; flex: 1; padding: 14px 0; font-size: 15px; font-family: inherit; }
-.input-icon { color: #94a3b8; font-size: 16px; }
-.password-toggle { border: none; background: none; cursor: pointer; font-size: 18px; color: #64748b; }
-.form-options { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; margin: 4px 0 20px; }
-.form-options a { color: #2563eb; font-weight: 600; text-decoration: none; }
-.remember-option { display: flex; gap: 8px; align-items: center; color: #475569; cursor: pointer; }
-.btn-login { width: 100%; padding: 15px; border: none; border-radius: 12px; background: #0f172a; color: #fff; font-size: 15px; font-weight: 700; display: flex; justify-content: center; align-items: center; gap: 8px; cursor: pointer; transition: .2s; }
-.btn-login:hover { background: #2563eb; transform: translateY(-1px); }
-.auth-divider { display: flex; align-items: center; gap: 12px; margin: 24px 0 18px; color: #94a3b8; font-size: 12px; }
-.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: #e2e8f0; }
-.register-area { text-align: center; font-size: 14px; color: #64748b; }
-.register-link { display: block; margin-top: 12px; padding: 14px; border-radius: 12px; border: 1.5px solid #e2e8f0; color: #0f172a; font-weight: 700; text-decoration: none; transition: .2s; }
-.register-link:hover { background: #eff6ff; border-color: #2563eb; color: #2563eb; }
-.security-info { text-align: center; margin-top: 22px; font-size: 12.5px; color: #94a3b8; }
-.form-error { color: #dc2626; background: #fef2f2; border: 1px solid #fecaca; padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; }
-.hidden { display: none; }
-@media (max-width: 850px) {
-  .auth-container { grid-template-columns: 1fr; }
-  .auth-presentation { display: none; }
-  .mobile-brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; margin-bottom: 28px; }
-  .mobile-brand .brand-icon { background: #0f172a; color: #fff; }
-  .auth-form-section { background: #fff; align-items: start; }
-  .auth-card { box-shadow: none; padding: 10px 4px; }
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Inter,'DM Sans',sans-serif;background:#080e1b;color:#fff;min-height:100vh}
+.auth-container{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh}
+.auth-presentation{padding:48px 56px 32px;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(600px 400px at 20% 20%,rgba(37,99,235,.35),transparent),linear-gradient(180deg,#0a1226,#080e1b)}
+.brand{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:800;letter-spacing:-.5px}
+.brand-icon{width:42px;height:42px;border-radius:12px;background:#2563eb;display:grid;place-items:center;font-size:22px;font-weight:800;color:#fff}
+.brand-highlight{color:#3b82f6}
+.presentation-content{max-width:520px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:1.5px;color:#93c5fd;background:rgba(59,130,246,.15);padding:8px 12px;border-radius:100px;border:1px solid rgba(59,130,246,.3)}
+.status-dot{width:7px;height:7px;background:#22c55e;border-radius:50%}
+.presentation-content h1{font-size:52px;line-height:1.05;letter-spacing:-1.5px;margin:28px 0 18px;font-weight:800}
+.presentation-content h1 span{color:#60a5fa;display:block}
+.presentation-content>p{font-size:17px;line-height:1.6;color:#cbd5e1;margin-bottom:36px}
+.feature-list{display:flex;flex-direction:column;gap:18px}
+.feature-item{display:flex;gap:14px;align-items:flex-start}
+.feature-icon{width:44px;height:44px;flex-shrink:0;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);display:grid;place-items:center;font-size:20px}
+.feature-item strong{display:block;font-size:15px;margin-bottom:3px}
+.feature-item small{color:#94a3b8;font-size:13.5px;line-height:1.4}
+.presentation-footer{display:flex;justify-content:space-between;color:#64748b;font-size:12.5px}
+.auth-form-section{background:#f1f5f9;display:grid;place-items:center;padding:32px 24px}
+.auth-card{background:#fff;color:#0f172a;width:100%;max-width:440px;padding:36px 32px;border-radius:20px;box-shadow:0 20px 50px rgba(0,0,0,.15)}
+.mobile-brand{display:none}
+.auth-tag{font-size:11px;font-weight:700;letter-spacing:1.2px;color:#2563eb}
+.auth-heading h2{font-size:28px;margin:10px 0 8px;letter-spacing:-.5px}
+.auth-heading p{color:#64748b;font-size:14px;line-height:1.5;margin-bottom:26px}
+.form-group{margin-bottom:18px}
+.form-group label{font-size:13.5px;font-weight:600;display:block;margin-bottom:8px}
+.password-label{display:flex;justify-content:space-between}
+.input-wrapper{display:flex;align-items:center;gap:10px;border:1.5px solid #e2e8f0;border-radius:12px;padding:0 14px;background:#fff;transition:.2s}
+.input-wrapper:focus-within{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.input-wrapper input{border:none;outline:none;flex:1;min-width:0;padding:14px 0;font-size:15px;font-family:inherit}
+.input-icon{color:#94a3b8;font-size:16px}
+.password-toggle{border:none;background:none;cursor:pointer;font-size:18px;color:#64748b}
+.form-options{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;margin:4px 0 20px;gap:10px}
+.form-options a{color:#2563eb;font-weight:600;text-decoration:none}
+.remember-option{display:flex;gap:8px;align-items:center;color:#475569;cursor:pointer}
+.btn-login{width:100%;padding:15px;border:none;border-radius:12px;background:#0f172a;color:#fff;font-size:15px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:8px;cursor:pointer;transition:.2s}
+.btn-login:hover{background:#2563eb;transform:translateY(-1px)}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:24px 0 18px;color:#94a3b8;font-size:12px}
+.auth-divider:before,.auth-divider:after{content:"";flex:1;height:1px;background:#e2e8f0}
+.register-area{text-align:center;font-size:14px;color:#64748b}
+.register-link{display:block;margin-top:12px;padding:14px;border-radius:12px;border:1.5px solid #e2e8f0;color:#0f172a;font-weight:700;text-decoration:none;transition:.2s}
+.register-link:hover{background:#eff6ff;border-color:#2563eb;color:#2563eb}
+.security-info{text-align:center;margin-top:22px;font-size:12.5px;color:#94a3b8}
+.flash{padding:12px 14px;border-radius:10px;font-size:13px;margin-bottom:15px}
+.flash.error{color:#b91c1c;background:#fef2f2;border:1px solid #fecaca}
+.flash.success{color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0}
+.flash.warning{color:#92400e;background:#fffbeb;border:1px solid #fde68a}
+@media(max-width:850px){
+.auth-container{grid-template-columns:1fr}
+.auth-presentation{display:none}
+.mobile-brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;margin-bottom:28px}
+.mobile-brand .brand-icon{background:#0f172a;color:#fff}
+.auth-form-section{background:#fff;align-items:start}
+.auth-card{box-shadow:none;padding:10px 4px}
 }
 </style>
 </head>
-<body class="auth-body">
+
+<body>
 <main class="auth-container">
+
 <section class="auth-presentation">
-<div class="brand"><div class="brand-icon">E</div><span>Empreende<span class="brand-highlight">Já</span></span></div>
-<div class="presentation-content">
-<span class="eyebrow"><span class="status-dot"></span> GESTÃO INTELIGENTE</span>
-<h1>Sua empresa merece <span>ir mais longe.</span></h1>
-<p>Centralize sua gestão, acompanhe seus resultados e tome decisões melhores com inteligência artificial.</p>
-<div class="feature-list">
-<div class="feature-item"><div class="feature-icon">📈</div><div><strong>Gestão empresarial</strong><br><small>Controle suas operações em um só lugar.</small></div></div>
-<div class="feature-item"><div class="feature-icon">🤖</div><div><strong>Inteligência artificial</strong><br><small>Conte com assistência para suas decisões.</small></div></div>
-<div class="feature-item"><div class="feature-icon">📊</div><div><strong>Indicadores e resultados</strong><br><small>Acompanhe o desempenho da sua empresa.</small></div></div>
-</div>
-</div>
-<div class="presentation-footer"><span>© 2026 EmpreendeJá</span><span>Gestão com inteligência.</span></div>
+    <div class="brand">
+        <div class="brand-icon">E</div>
+        <span>Empreende<span class="brand-highlight">Já</span></span>
+    </div>
+
+    <div class="presentation-content">
+        <span class="eyebrow"><span class="status-dot"></span> GESTÃO INTELIGENTE</span>
+
+        <h1>Sua empresa merece <span>ir mais longe.</span></h1>
+
+        <p>Centralize sua gestão, acompanhe seus resultados e tome decisões melhores com inteligência artificial.</p>
+
+        <div class="feature-list">
+            <div class="feature-item">
+                <div class="feature-icon">📈</div>
+                <div>
+                    <strong>Gestão empresarial</strong>
+                    <small>Controle suas operações em um só lugar.</small>
+                </div>
+            </div>
+
+            <div class="feature-item">
+                <div class="feature-icon">🤖</div>
+                <div>
+                    <strong>Inteligência artificial</strong>
+                    <small>Conte com assistência para suas decisões.</small>
+                </div>
+            </div>
+
+            <div class="feature-item">
+                <div class="feature-icon">📊</div>
+                <div>
+                    <strong>Indicadores e resultados</strong>
+                    <small>Acompanhe o desempenho da sua empresa.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="presentation-footer">
+        <span>© 2026 EmpreendeJá</span>
+        <span>Gestão com inteligência.</span>
+    </div>
 </section>
 
 <section class="auth-form-section">
 <div class="auth-card">
-<div class="mobile-brand"><div class="brand-icon">E</div><span>Empreende<span class="brand-highlight">Já</span></span></div>
-<div class="auth-heading">
-<span class="auth-tag">ACESSO À PLATAFORMA</span>
-<h2>Bem-vindo de volta!</h2>
-<p>Entre com suas credenciais para acessar sua área de gestão.</p>
-</div>
 
-{% if erro %}<p class="form-error">{{ erro }}</p>{% endif %}
-{% if sucesso %}<p class="form-error" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0">{{ sucesso }}</p>{% endif %}
+    <div class="mobile-brand">
+        <div class="brand-icon">E</div>
+        <span>Empreende<span class="brand-highlight">Já</span></span>
+    </div>
 
-<!-- FORM DO LOGIN - SÓ VAI PRO LOGIN -->
-<form id="login-form" method="POST" action="{{ url_for('login') }}">
-<div class="form-group">
-<label for="email">E-mail corporativo</label>
-<div class="input-wrapper">
-<span class="input-icon">✉</span>
-<input type="email" id="email" name="email" placeholder="voce@empresa.com" autocomplete="email" required>
-</div>
-</div>
-<div class="form-group">
-<div class="password-label"><label for="senha">Senha</label></div>
-<div class="input-wrapper">
-<span class="input-icon">🔒</span>
-<input type="password" id="senha" name="senha" placeholder="Digite sua senha" autocomplete="current-password" required>
-<button type="button" class="password-toggle" id="toggle-password" aria-label="Mostrar senha">👁️</button>
-</div>
-</div>
-<div class="form-options">
-<label class="remember-option"><input type="checkbox" name="lembrar"><span>Manter conectado</span></label>
-<a href="{{ url_for('esqueci_senha') }}">Esqueceu a senha?</a>
-</div>
-<button type="submit" class="btn-login"><span>Entrar na plataforma</span><span>→</span></button>
-</form>
+    <div class="auth-heading">
+        <span class="auth-tag">ACESSO À PLATAFORMA</span>
+        <h2>Bem-vindo de volta!</h2>
+        <p>Entre com suas credenciais para acessar sua área de gestão.</p>
+    </div>
 
-<div class="auth-divider"><span>OU</span></div>
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensagem in mensagens %}
+            <div class="flash {{ categoria }}">{{ mensagem }}</div>
+        {% endfor %}
+    {% endwith %}
 
-<!-- BOTÃO NOVA EMPRESA - FORA DO FORM, VAI PRO CADASTRO -->
-<div class="register-area">
-<p>Ainda não possui uma conta?</p>
-<a href="{{ url_for('cadastro') }}" class="register-link">🏢 Cadastrar nova empresa →</a>
-<p style="font-size:12px;margin-top:10px">É grátis, leva menos de 1 minuto</p>
-</div>
+    <form id="login-form" method="POST" action="{{ url_for('login') }}">
 
-<div class="security-info"><span>🔒</span> Ambiente protegido e acesso seguro</div>
+        <div class="form-group">
+            <label for="email">E-mail corporativo</label>
+            <div class="input-wrapper">
+                <span class="input-icon">✉</span>
+                <input type="email" id="email" name="email"
+                       placeholder="voce@empresa.com"
+                       autocomplete="email" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <div class="password-label">
+                <label for="senha">Senha</label>
+            </div>
+
+            <div class="input-wrapper">
+                <span class="input-icon">🔒</span>
+                <input type="password" id="senha" name="senha"
+                       placeholder="Digite sua senha"
+                       autocomplete="current-password" required>
+                <button type="button" class="password-toggle"
+                        id="toggle-password"
+                        aria-label="Mostrar senha">👁️</button>
+            </div>
+        </div>
+
+        <div class="form-options">
+            <label class="remember-option">
+                <input type="checkbox" name="lembrar" value="1">
+                <span>Manter conectado</span>
+            </label>
+
+            <a href="{{ url_for('esqueci_senha') }}">Esqueceu a senha?</a>
+        </div>
+
+        <button type="submit" class="btn-login">
+            <span>Entrar na plataforma</span>
+            <span>→</span>
+        </button>
+    </form>
+
+    <div class="auth-divider"><span>OU</span></div>
+
+    <div class="register-area">
+        <p>Ainda não possui uma conta?</p>
+        <a href="{{ url_for('cadastro') }}" class="register-link">
+            🏢 Cadastrar nova empresa →
+        </a>
+        <p style="font-size:12px;margin-top:10px">
+            Crie sua conta empresarial
+        </p>
+    </div>
+
+    <div class="security-info">
+        🔒 Ambiente protegido e acesso seguro
+    </div>
+
 </div>
 </section>
 </main>
+
 <script>
 const passwordInput = document.getElementById("senha");
 const togglePassword = document.getElementById("toggle-password");
+
 togglePassword.addEventListener("click", () => {
-  const showing = passwordInput.type === "text";
-  passwordInput.type = showing ? "password" : "text";
-  togglePassword.setAttribute("aria-label", showing ? "Mostrar senha" : "Ocultar senha");
+    const showing = passwordInput.type === "text";
+    passwordInput.type = showing ? "password" : "text";
+    togglePassword.setAttribute(
+        "aria-label",
+        showing ? "Mostrar senha" : "Ocultar senha"
+    );
 });
 </script>
 </body>
