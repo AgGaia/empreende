@@ -509,8 +509,9 @@ def cadastro():
         if db:
             db.rollback()
 
-        logger.error("Erro PostgreSQL: %s", erro)
+        logger.exception("ERRO POSTGRESQL NO CADASTRO")
 
+        logger.error("Mensagem: %s", str(erro))
         logger.error("Código SQLSTATE: %s", erro.pgcode)
 
         if erro.diag:
@@ -530,26 +531,47 @@ def cadastro():
                 erro.diag.table_name
             )
 
-        flash(
-            "Falha no cadastro. Consulte os logs do servidor.",
-            "error"
-        )
+        if app.config["DEBUG"]:
+
+            flash(
+                f"Erro PostgreSQL no cadastro: {str(erro)}",
+                "error"
+            )
+
+        else:
+
+            flash(
+                "Falha no cadastro. Consulte os logs do servidor.",
+                "error"
+            )
 
         return redirect(url_for("cadastro"))
 
-    except Exception:
+    except Exception as erro:
 
         db = g.get("db")
 
         if db:
             db.rollback()
 
-        logger.exception("Erro inesperado no cadastro.")
-
-        flash(
-            "Não foi possível cadastrar a empresa.",
-            "error"
+        logger.exception(
+            "ERRO REAL NO CADASTRO: %s",
+            str(erro)
         )
+
+        if app.config["DEBUG"]:
+
+            flash(
+                f"Erro no cadastro: {str(erro)}",
+                "error"
+            )
+
+        else:
+
+            flash(
+                "Não foi possível cadastrar a empresa. Consulte os logs do servidor.",
+                "error"
+            )
 
         return redirect(url_for("cadastro"))
 
