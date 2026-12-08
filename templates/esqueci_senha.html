@@ -1,0 +1,31 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recuperar acesso | EmpreendeJá</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#080e1b;min-height:100vh;display:grid;place-items:center;padding:20px}
+.card{background:white;color:#0f172a;width:100%;max-width:430px;padding:38px;border-radius:18px;text-align:center}
+.icon{font-size:42px;margin-bottom:18px}
+h1{font-size:25px;margin-bottom:12px}
+p{color:#64748b;font-size:14px;line-height:1.7;margin-bottom:24px}
+a{display:block;padding:14px;background:#0f172a;color:white;text-decoration:none;border-radius:10px;font-weight:bold}
+a:hover{background:#2563eb}
+</style>
+</head>
+<body>
+<main class="card">
+    <div class="icon">🔐</div>
+    <h1>Recuperação de acesso</h1>
+    <p>
+        A recuperação automática de senha ainda não está disponível.
+        Entre em contato com o administrador da plataforma para solicitar
+        a redefinição do seu acesso.
+    </p>
+    <a href="{{ url_for('login') }}">Voltar para o login</a>
+</main>
+</body>
+</html>
