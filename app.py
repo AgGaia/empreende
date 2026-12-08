@@ -275,8 +275,9 @@ def login():
         return redirect(url_for("login"))
 
 
+
 # ============================================================
-# CADASTRO DE EMPRESA
+# CADASTRO DE EMPRESA E ADMINISTRADOR
 # ============================================================
 
 @app.route("/cadastro", methods=["GET", "POST"])
@@ -291,7 +292,8 @@ def cadastro():
     cnpj = request.form.get("cnpj", "").strip() or None
     senha = request.form.get("senha", "")
 
-    if not all([nome_empresa, nome, email, senha]):
+    # Validação
+    if not nome_empresa or not nome or not email or not senha:
         flash("Preencha todos os campos obrigatórios.", "error")
         return redirect(url_for("cadastro"))
 
@@ -302,27 +304,51 @@ def cadastro():
     senha_hash = generate_password_hash(senha)
 
     try:
-        # Função SECURITY DEFINER do SQL de cadastro.
-        executar(
-            """
-            SELECT criar_empresa_admin(%s, %s, %s, %s, %s)
-            """,
-            (nome_empresa, nome, email, senha_hash, cnpj)
+        # Executa o cadastro dentro de uma transação.
+        # A conexão confirma a gravação ao sair com sucesso.
+        with transaction():
+
+            executar(
+                """
+                SELECT criar_empresa_admin(
+                    %s, %s, %s, %s, %s
+                )
+                """,
+                (
+                    nome_empresa,
+                    nome,
+                    email,
+                    senha_hash,
+                    cnpj
+                )
+            )
+
+        flash(
+            "Empresa e administrador cadastrados com sucesso! Faça seu login.",
+            "success"
         )
 
-        flash("Empresa cadastrada com sucesso. Faça seu login.", "success")
         return redirect(url_for("login"))
 
     except psycopg2.IntegrityError:
-        get_db().rollback()
-        flash("E-mail ou CNPJ já cadastrado.", "error")
+        logger.exception("Conflito ao cadastrar empresa ou usuário")
+
+        flash(
+            "Este e-mail ou CNPJ já está cadastrado.",
+            "error"
+        )
+
         return redirect(url_for("cadastro"))
 
     except Exception:
-        logger.exception("Erro no cadastro")
-        flash("Não foi possível cadastrar a empresa.", "error")
-        return redirect(url_for("cadastro"))
+        logger.exception("Erro ao cadastrar empresa")
 
+        flash(
+            "Erro ao cadastrar empresa. Verifique a conexão com o banco de dados e a função SQL.",
+            "error"
+        )
+
+        return redirect(url_for("cadastro"))
 
 # ============================================================
 # ESQUECI MINHA SENHA
