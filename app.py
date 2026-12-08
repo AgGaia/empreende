@@ -1,6 +1,7 @@
 
 import os
 import re
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -35,14 +36,45 @@ load_dotenv()
 app = Flask(__name__)
 
 app.secret_key = os.getenv("SECRET_KEY")
-
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if not app.secret_key:
-    raise RuntimeError("Configure SECRET_KEY no arquivo .env")
+    raise RuntimeError("Configure SECRET_KEY nas variáveis de ambiente.")
 
 if not DATABASE_URL:
-    raise RuntimeError("Configure DATABASE_URL no arquivo .env")
+    raise RuntimeError("Configure DATABASE_URL nas variáveis de ambiente.")
+
+# Segurança da sessão
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("FLASK_ENV") == "production",
+    PERMANENT_SESSION_LIFETIME=60 * 60 * 8
+)
+
+
+# =====================================================
+# SERIALIZAÇÃO DE DADOS DO POSTGRESQL
+# =====================================================
+
+def serializar_json(valor):
+    """
+    Converte tipos do PostgreSQL para formatos
+    compatíveis com respostas JSON.
+    """
+
+    if isinstance(valor, Decimal):
+        return float(valor)
+
+    if isinstance(valor, (datetime, date)):
+        return valor.isoformat()
+
+    raise TypeError(
+        f"Tipo não serializável em JSON: {type(valor).__name__}"
+    )
+
+
+app.json.default = serializar_json
 
 
 # =====================================================
@@ -58,8 +90,15 @@ def conectar_banco():
 
 
 def executar_sql(sql, parametros=(), retornar=False):
+    """
+    Executa comandos SQL no PostgreSQL.
+
+    Quando retornar=True, devolve os registros encontrados.
+    """
+
     with conectar_banco() as conexao:
         with conexao.cursor() as cursor:
+
             cursor.execute(sql, parametros)
 
             if retornar:
@@ -73,6 +112,7 @@ def executar_sql(sql, parametros=(), retornar=False):
 # =====================================================
 
 def login_obrigatorio(funcao):
+
     @wraps(funcao)
     def wrapper(*args, **kwargs):
 
@@ -85,6 +125,7 @@ def login_obrigatorio(funcao):
 
 
 def api_login_obrigatorio(funcao):
+
     @wraps(funcao)
     def wrapper(*args, **kwargs):
 
@@ -113,6 +154,7 @@ def validar_cnpj(valor):
         return False
 
     def calcular_digito(base, pesos):
+
         soma = sum(
             int(numero) * peso
             for numero, peso in zip(base, pesos)
@@ -136,12 +178,13 @@ def validar_cnpj(valor):
 
 
 # =====================================================
-# CONVERSÃO DE VALORES
+# CONVERSÃO DE VALORES NUMÉRICOS
 # =====================================================
 
 def converter_decimal(valor):
 
     try:
+
         numero = Decimal(str(valor).replace(",", "."))
 
         if not numero.is_finite() or numero < 0:
@@ -165,8 +208,17 @@ def login():
 
     if request.method == "POST":
 
-        email = request.form.get("email", "").strip().lower()
+        email = request.form.get(
+            "email", ""
+        ).strip().lower()
+
         senha = request.form.get("senha", "")
+
+        if not email or not senha:
+            return render_template(
+                "login.html",
+                erro="Informe seu e-mail e sua senha."
+            )
 
         usuarios = executar_sql(
             """
@@ -187,7 +239,8 @@ def login():
         )
 
         if usuarios and check_password_hash(
-            usuarios[0]["senha_hash"], senha
+            usuarios[0]["senha_hash"],
+            senha
         ):
 
             usuario = usuarios[0]
@@ -200,6 +253,8 @@ def login():
             session["nome"] = usuario["nome"]
             session["perfil"] = usuario["perfil"]
 
+            session.permanent = True
+
             return redirect(url_for("dashboard"))
 
         return render_template(
@@ -208,6 +263,22 @@ def login():
         )
 
     return render_template("login.html")
+
+
+# =====================================================
+# RECUPERAÇÃO DE SENHA
+# =====================================================
+
+@app.route("/esqueci-senha", methods=["GET", "POST"])
+def esqueci_senha():
+
+    flash(
+        "A recuperação automática de senha ainda não está "
+        "disponível. Entre em contato com o administrador.",
+        "info"
+    )
+
+    return redirect(url_for("login"))
 
 
 # =====================================================
@@ -221,44 +292,66 @@ def cadastro():
 
         dados = request.form
 
-        razao_social = dados.get("razao_social", "").strip()
-        nome_fantasia = dados.get("nome_fantasia", "").strip()
-        cnpj = re.sub(r"\D", "", dados.get("cnpj", ""))
+        razao_social = dados.get(
+            "razao_social", ""
+        ).strip()
+
+        nome_fantasia = dados.get(
+            "nome_fantasia", ""
+        ).strip()
+
+        cnpj = re.sub(
+            r"\D", "", dados.get("cnpj", "")
+        )
+
         cidade = dados.get("cidade", "").strip()
-        estado = dados.get("estado", "").strip().upper()
+
+        estado = dados.get(
+            "estado", ""
+        ).strip().upper()
 
         nome = dados.get("nome", "").strip()
-        email = dados.get("email", "").strip().lower()
+
+        email = dados.get(
+            "email", ""
+        ).strip().lower()
+
         senha = dados.get("senha", "")
+
         confirmar = dados.get("confirmar_senha", "")
 
         aceitou = dados.get("aceitou_termos") == "1"
 
         if not razao_social or not nome or not email:
+
             return render_template(
                 "cadastro.html",
                 erro="Preencha os campos obrigatórios."
             )
 
         if not validar_cnpj(cnpj):
+
             return render_template(
                 "cadastro.html",
                 erro="CNPJ inválido."
             )
 
         if len(senha) < 8:
+
             return render_template(
                 "cadastro.html",
                 erro="A senha precisa ter pelo menos 8 caracteres."
             )
 
         if senha != confirmar:
+
             return render_template(
                 "cadastro.html",
                 erro="As senhas não conferem."
             )
 
         if not aceitou:
+
             return render_template(
                 "cadastro.html",
                 erro="É necessário aceitar os termos."
@@ -272,6 +365,7 @@ def cadastro():
 
                 with conexao.cursor() as cursor:
 
+                    # Cria a empresa
                     cursor.execute(
                         """
                         INSERT INTO empresas (
@@ -295,6 +389,7 @@ def cadastro():
 
                     empresa_id = cursor.fetchone()["id"]
 
+                    # Cria o administrador da empresa
                     cursor.execute(
                         """
                         INSERT INTO usuarios (
@@ -368,7 +463,12 @@ def api_clientes():
 
         clientes = executar_sql(
             """
-            SELECT id, nome, telefone, cidade, criado_em
+            SELECT
+                id,
+                nome,
+                telefone,
+                cidade,
+                criado_em
             FROM clientes
             WHERE empresa_id = %s
             ORDER BY id DESC
@@ -381,15 +481,25 @@ def api_clientes():
 
     dados = request.get_json(silent=True) or {}
 
+    if not isinstance(dados, dict):
+        return jsonify({
+            "erro": "Dados inválidos."
+        }), 400
+
     nome = dados.get("nome", "").strip()
 
     if not nome:
-        return jsonify({"erro": "Nome obrigatório."}), 400
+        return jsonify({
+            "erro": "Nome obrigatório."
+        }), 400
 
     resultado = executar_sql(
         """
         INSERT INTO clientes (
-            empresa_id, nome, telefone, cidade
+            empresa_id,
+            nome,
+            telefone,
+            cidade
         )
         VALUES (%s, %s, %s, %s)
         RETURNING id, nome, telefone, cidade
@@ -420,7 +530,12 @@ def api_produtos():
 
         produtos = executar_sql(
             """
-            SELECT id, nome, custo, preco, estoque
+            SELECT
+                id,
+                nome,
+                custo,
+                preco,
+                estoque
             FROM produtos
             WHERE empresa_id = %s
             ORDER BY id DESC
@@ -433,23 +548,46 @@ def api_produtos():
 
     dados = request.get_json(silent=True) or {}
 
+    if not isinstance(dados, dict):
+        return jsonify({
+            "erro": "Dados inválidos."
+        }), 400
+
     nome = dados.get("nome", "").strip()
 
     if not nome:
-        return jsonify({"erro": "Nome obrigatório."}), 400
+        return jsonify({
+            "erro": "Nome obrigatório."
+        }), 400
 
     try:
-        custo = converter_decimal(dados.get("custo", 0))
-        preco = converter_decimal(dados.get("preco", 0))
-        estoque = converter_decimal(dados.get("estoque", 0))
+
+        custo = converter_decimal(
+            dados.get("custo", 0)
+        )
+
+        preco = converter_decimal(
+            dados.get("preco", 0)
+        )
+
+        estoque = converter_decimal(
+            dados.get("estoque", 0)
+        )
 
     except ValueError as erro:
-        return jsonify({"erro": str(erro)}), 400
+
+        return jsonify({
+            "erro": str(erro)
+        }), 400
 
     resultado = executar_sql(
         """
         INSERT INTO produtos (
-            empresa_id, nome, custo, preco, estoque
+            empresa_id,
+            nome,
+            custo,
+            preco,
+            estoque
         )
         VALUES (%s, %s, %s, %s, %s)
         RETURNING id, nome, custo, preco, estoque
@@ -481,7 +619,13 @@ def api_pedidos():
 
         pedidos = executar_sql(
             """
-            SELECT id, cliente, produto, valor, status, criado_em
+            SELECT
+                id,
+                cliente,
+                produto,
+                valor,
+                status,
+                criado_em
             FROM pedidos
             WHERE empresa_id = %s
             ORDER BY id DESC
@@ -494,24 +638,40 @@ def api_pedidos():
 
     dados = request.get_json(silent=True) or {}
 
+    if not isinstance(dados, dict):
+        return jsonify({
+            "erro": "Dados inválidos."
+        }), 400
+
     cliente = dados.get("cliente", "").strip()
+
     produto = dados.get("produto", "").strip()
 
     if not cliente or not produto:
+
         return jsonify({
             "erro": "Cliente e produto são obrigatórios."
         }), 400
 
     try:
-        valor = converter_decimal(dados.get("valor"))
+
+        valor = converter_decimal(
+            dados.get("valor")
+        )
 
     except ValueError as erro:
-        return jsonify({"erro": str(erro)}), 400
+
+        return jsonify({
+            "erro": str(erro)
+        }), 400
 
     resultado = executar_sql(
         """
         INSERT INTO pedidos (
-            empresa_id, cliente, produto, valor
+            empresa_id,
+            cliente,
+            produto,
+            valor
         )
         VALUES (%s, %s, %s, %s)
         RETURNING id, cliente, produto, valor, status
@@ -541,21 +701,30 @@ def api_dashboard():
     resumo = executar_sql(
         """
         SELECT
-            (SELECT COUNT(*)
-             FROM clientes
-             WHERE empresa_id = %s) AS total_clientes,
 
-            (SELECT COUNT(*)
-             FROM produtos
-             WHERE empresa_id = %s) AS total_produtos,
+            (
+                SELECT COUNT(*)
+                FROM clientes
+                WHERE empresa_id = %s
+            ) AS total_clientes,
 
-            (SELECT COUNT(*)
-             FROM pedidos
-             WHERE empresa_id = %s) AS total_pedidos,
+            (
+                SELECT COUNT(*)
+                FROM produtos
+                WHERE empresa_id = %s
+            ) AS total_produtos,
 
-            (SELECT COALESCE(SUM(valor), 0)
-             FROM pedidos
-             WHERE empresa_id = %s) AS total_vendas
+            (
+                SELECT COUNT(*)
+                FROM pedidos
+                WHERE empresa_id = %s
+            ) AS total_pedidos,
+
+            (
+                SELECT COALESCE(SUM(valor), 0)
+                FROM pedidos
+                WHERE empresa_id = %s
+            ) AS total_vendas
         """,
         (
             empresa_id,
@@ -588,10 +757,13 @@ def sair():
 @app.errorhandler(500)
 def erro_interno(erro):
 
-    app.logger.exception("Erro interno da aplicação")
+    app.logger.exception(
+        "Erro interno da aplicação",
+        exc_info=erro
+    )
 
     return jsonify({
-        "erro": "Ocorreu um erro interno."
+        "erro": "Ocorreu um erro interno na aplicação."
     }), 500
 
 
