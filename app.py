@@ -1,6 +1,5 @@
 
 import os
-import sys
 import logging
 from functools import wraps
 from decimal import Decimal, InvalidOperation
@@ -10,8 +9,15 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from flask import (
-    Flask, render_template, request, redirect,
-    url_for, session, jsonify, flash, g
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    jsonify,
+    flash,
+    g
 )
 
 from werkzeug.security import (
@@ -30,10 +36,10 @@ load_dotenv()
 
 app = Flask(__name__)
 
-app.config["SECRET_KEY"] = os.getenv(
-    "SECRET_KEY",
-    "altere-esta-chave-no-render"
-)
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
+
+if not app.config["SECRET_KEY"]:
+    raise RuntimeError("Configure SECRET_KEY nas variáveis do Render.")
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -41,28 +47,34 @@ app.config["SESSION_COOKIE_SECURE"] = (
     os.getenv("COOKIE_SECURE", "true").lower() == "true"
 )
 
+app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 8
+
 logging.basicConfig(level=logging.INFO)
+
 logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 
 # ============================================================
-# BANCO DE DADOS SUPABASE
+# CONEXÃO POSTGRESQL / SUPABASE
 # ============================================================
 
 def conectar_banco():
+
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL não configurada.")
 
     return psycopg2.connect(
         DATABASE_URL,
         sslmode="require",
-        cursor_factory=RealDictCursor
+        cursor_factory=RealDictCursor,
+        connect_timeout=15
     )
 
 
 def get_db():
+
     if "db" not in g:
         g.db = conectar_banco()
 
@@ -71,30 +83,104 @@ def get_db():
 
 @app.teardown_appcontext
 def fechar_conexao(exception=None):
+
     db = g.pop("db", None)
 
     if db is not None:
-        if exception:
+
+        try:
+            if exception:
+                db.rollback()
+            else:
+                # Evita deixar transações pendentes.
+                db.rollback()
+        finally:
+            db.close()
+
+
+@app.after_request
+def finalizar_transacao(response):
+
+    db = g.get("db")
+
+    if db is not None:
+
+        try:
+            if response.status_code < 400:
+                db.commit()
+            else:
+                db.rollback()
+
+        except Exception:
             db.rollback()
-        db.close()
+            logger.exception("Erro ao finalizar transação PostgreSQL")
+            response = app.make_response(
+                ("Erro ao confirmar operação no banco de dados.", 500)
+            )
+
+    return response
 
 
 @contextmanager
 def transaction():
+
     db = get_db()
 
     try:
+
         with db:
+
+            configurar_empresa_no_banco(db)
+
             yield db
+
     except Exception:
         db.rollback()
         raise
 
 
-def executar(sql, parametros=None, fetchone=False, fetchall=False):
+# ============================================================
+# CONTEXTO RLS
+# ============================================================
+
+def configurar_empresa_no_banco(db=None):
+
+    empresa_id = session.get("empresa_id")
+
+    if not empresa_id:
+        return
+
+    conexao = db or get_db()
+
+    with conexao.cursor() as cursor:
+
+        cursor.execute(
+            """
+            SELECT set_config(
+                'app.empresa_id',
+                %s,
+                true
+            )
+            """,
+            (str(empresa_id),)
+        )
+
+
+def executar(
+    sql,
+    parametros=None,
+    fetchone=False,
+    fetchall=False
+):
+
     db = get_db()
 
     with db.cursor() as cursor:
+
+        # Define o contexto RLS dentro da mesma transação
+        # em que a consulta será executada.
+        configurar_empresa_no_banco(db)
+
         cursor.execute(sql, parametros or ())
 
         if fetchone:
@@ -107,40 +193,26 @@ def executar(sql, parametros=None, fetchone=False, fetchall=False):
 
 
 # ============================================================
-# CONTEXTO DA EMPRESA E SEGURANÇA RLS
+# AUTENTICAÇÃO E AUTORIZAÇÃO
 # ============================================================
 
-def configurar_empresa():
-    empresa_id = session.get("empresa_id")
-
-    if not empresa_id:
-        raise PermissionError("Usuário não autenticado.")
-
-    db = get_db()
-
-    with db.cursor() as cursor:
-        cursor.execute(
-            "SELECT set_config('app.empresa_id', %s, true)",
-            (str(empresa_id),)
-        )
-
-
 def login_required(func):
+
     @wraps(func)
     def wrapper(*args, **kwargs):
+
         if not session.get("usuario_id"):
+
             if request.path.startswith("/api/"):
-                return jsonify({"erro": "Não autenticado"}), 401
+                return jsonify({"erro": "Não autenticado."}), 401
 
             return redirect(url_for("login"))
 
-        try:
-            configurar_empresa()
-        except Exception:
+        if not session.get("empresa_id"):
             session.clear()
 
             if request.path.startswith("/api/"):
-                return jsonify({"erro": "Sessão inválida"}), 401
+                return jsonify({"erro": "Sessão inválida."}), 401
 
             return redirect(url_for("login"))
 
@@ -150,11 +222,13 @@ def login_required(func):
 
 
 def admin_required(func):
+
     @wraps(func)
     @login_required
     def wrapper(*args, **kwargs):
+
         if session.get("perfil") != "admin":
-            return jsonify({"erro": "Acesso não autorizado"}), 403
+            return jsonify({"erro": "Acesso não autorizado."}), 403
 
         return func(*args, **kwargs)
 
@@ -170,9 +244,15 @@ def resposta_erro(mensagem, status=400):
 
 
 def numero(valor, padrao=0):
+
     try:
-        return Decimal(str(valor if valor not in (None, "") else padrao))
-    except (InvalidOperation, ValueError):
+
+        return Decimal(
+            str(valor if valor not in (None, "") else padrao)
+        )
+
+    except (InvalidOperation, ValueError, TypeError):
+
         return Decimal(str(padrao))
 
 
@@ -181,21 +261,31 @@ def dados_json():
 
 
 def validar_empresa():
+
     if not session.get("empresa_id"):
         raise PermissionError("Empresa não identificada.")
 
 
+def erro_interno_log(mensagem):
+    logger.exception(mensagem)
+
+
 # ============================================================
-# LOGIN
+# INÍCIO
 # ============================================================
 
 @app.route("/")
 def index():
+
     if session.get("usuario_id"):
         return redirect(url_for("dashboard_page"))
 
     return redirect(url_for("login"))
 
+
+# ============================================================
+# LOGIN
+# ============================================================
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -207,73 +297,80 @@ def login():
     senha = request.form.get("senha", "")
 
     if not email or not senha:
+
         flash("Informe seu e-mail e sua senha.", "error")
+
         return redirect(url_for("login"))
 
-    # A autenticação inicial precisa ocorrer sem contexto RLS.
-    # Utilize uma função SECURITY DEFINER no Supabase para localizar
-    # e validar o usuário, sem abrir acesso geral à tabela usuarios.
-
     try:
+
+        # A função SECURITY DEFINER consulta as tabelas
+        # mesmo antes de existir contexto RLS da sessão.
+
         usuario = executar(
             """
-            SELECT
-                u.id,
-                u.empresa_id,
-                u.nome,
-                u.email,
-                u.senha_hash,
-                u.perfil,
-                u.ativo,
-                e.ativo AS empresa_ativa
-            FROM usuarios u
-            JOIN empresas e ON e.id = u.empresa_id
-            WHERE LOWER(u.email) = %s
-            LIMIT 1
+            SELECT *
+            FROM public.obter_usuario_login(%s)
             """,
             (email,),
             fetchone=True
         )
 
         if not usuario:
+
             flash("E-mail ou senha inválidos.", "error")
+
             return redirect(url_for("login"))
 
-        if not usuario["ativo"] or not usuario["empresa_ativa"]:
+        if not usuario["usuario_ativo"] or not usuario["empresa_ativa"]:
+
             flash("Conta ou empresa desativada.", "error")
+
             return redirect(url_for("login"))
 
         if not check_password_hash(usuario["senha_hash"], senha):
+
             flash("E-mail ou senha inválidos.", "error")
+
             return redirect(url_for("login"))
 
+        # Cria uma sessão limpa.
         session.clear()
 
-        session["usuario_id"] = usuario["id"]
+        session.permanent = True
+
+        session["usuario_id"] = usuario["usuario_id"]
         session["empresa_id"] = usuario["empresa_id"]
         session["nome"] = usuario["nome"]
         session["perfil"] = usuario["perfil"]
 
-        # Atualiza o último acesso depois da autenticação.
-        configurar_empresa()
-
+        # A partir daqui, as consultas usam o contexto da empresa.
         executar(
             """
             UPDATE usuarios
             SET ultimo_acesso = NOW()
-            WHERE id = %s AND empresa_id = %s
+            WHERE id = %s
+              AND empresa_id = %s
             """,
-            (usuario["id"], usuario["empresa_id"])
+            (
+                usuario["usuario_id"],
+                usuario["empresa_id"]
+            )
         )
 
         flash("Bem-vindo ao EmpreendeJá!", "success")
+
         return redirect(url_for("dashboard_page"))
 
     except Exception:
-        logger.exception("Erro durante login")
-        flash("Não foi possível realizar o login.", "error")
-        return redirect(url_for("login"))
 
+        logger.exception("Erro durante login")
+
+        session.clear()
+
+        flash("Não foi possível realizar o login.", "error")
+
+        return redirect(url_for("login"))
 
 
 # ============================================================
@@ -286,33 +383,65 @@ def cadastro():
     if request.method == "GET":
         return render_template("cadastro.html")
 
-    nome_empresa = request.form.get("nome_empresa", "").strip()
-    nome = request.form.get("nome", "").strip()
-    email = request.form.get("email", "").strip().lower()
-    cnpj = request.form.get("cnpj", "").strip() or None
+    nome_empresa = request.form.get(
+        "nome_empresa", ""
+    ).strip()
+
+    nome = request.form.get(
+        "nome", ""
+    ).strip()
+
+    email = request.form.get(
+        "email", ""
+    ).strip().lower()
+
+    cnpj = request.form.get(
+        "cnpj", ""
+    ).strip() or None
+
     senha = request.form.get("senha", "")
 
-    # Validação
+    # Validação dos dados.
+
     if not nome_empresa or not nome or not email or not senha:
+
         flash("Preencha todos os campos obrigatórios.", "error")
+
         return redirect(url_for("cadastro"))
 
     if len(senha) < 8:
+
         flash("A senha precisa ter pelo menos 8 caracteres.", "error")
+
+        return redirect(url_for("cadastro"))
+
+    if len(email) > 150:
+
+        flash("O e-mail informado é muito longo.", "error")
+
+        return redirect(url_for("cadastro"))
+
+    if len(nome_empresa) > 150 or len(nome) > 150:
+
+        flash("Um dos nomes ultrapassa o limite permitido.", "error")
+
         return redirect(url_for("cadastro"))
 
     senha_hash = generate_password_hash(senha)
 
     try:
-        # Executa o cadastro dentro de uma transação.
-        # A conexão confirma a gravação ao sair com sucesso.
+
         with transaction():
 
-            executar(
+            resultado = executar(
                 """
-                SELECT criar_empresa_admin(
-                    %s, %s, %s, %s, %s
-                )
+                SELECT public.criar_empresa_admin(
+                    %s,
+                    %s,
+                    %s,
+                    %s,
+                    %s
+                ) AS empresa_id
                 """,
                 (
                     nome_empresa,
@@ -320,7 +449,21 @@ def cadastro():
                     email,
                     senha_hash,
                     cnpj
+                ),
+                fetchone=True
+            )
+
+            if not resultado or not resultado.get("empresa_id"):
+
+                raise RuntimeError(
+                    "A função SQL não retornou o ID da empresa."
                 )
+
+            novo_empresa_id = resultado["empresa_id"]
+
+            logger.info(
+                "Empresa cadastrada com sucesso. ID: %s",
+                novo_empresa_id
             )
 
         flash(
@@ -330,8 +473,9 @@ def cadastro():
 
         return redirect(url_for("login"))
 
-    except psycopg2.IntegrityError:
-        logger.exception("Conflito ao cadastrar empresa ou usuário")
+    except psycopg2.errors.UniqueViolation:
+
+        logger.exception("E-mail ou CNPJ duplicado")
 
         flash(
             "Este e-mail ou CNPJ já está cadastrado.",
@@ -340,15 +484,30 @@ def cadastro():
 
         return redirect(url_for("cadastro"))
 
-    except Exception:
-        logger.exception("Erro ao cadastrar empresa")
+    except psycopg2.Error as erro:
 
+        logger.exception("Erro PostgreSQL no cadastro")
+
+        # O detalhe técnico fica nos logs do Render.
+        # A mensagem apresentada ao usuário é mais segura.
         flash(
-            "Erro ao cadastrar empresa. Verifique a conexão com o banco de dados e a função SQL.",
+            "O banco de dados recusou o cadastro. Verifique os dados ou tente novamente.",
             "error"
         )
 
         return redirect(url_for("cadastro"))
+
+    except Exception:
+
+        logger.exception("Erro inesperado no cadastro")
+
+        flash(
+            "Não foi possível cadastrar a empresa. Consulte os logs do servidor.",
+            "error"
+        )
+
+        return redirect(url_for("cadastro"))
+
 
 # ============================================================
 # ESQUECI MINHA SENHA
@@ -365,8 +524,11 @@ def esqueci_senha():
 
 @app.route("/logout")
 def logout():
+
     session.clear()
+
     flash("Você saiu do sistema.", "success")
+
     return redirect(url_for("login"))
 
 
@@ -377,6 +539,7 @@ def logout():
 @app.route("/dashboard")
 @login_required
 def dashboard_page():
+
     return render_template(
         "index.html",
         nome=session.get("nome"),
@@ -389,29 +552,46 @@ def dashboard_page():
 def api_dashboard():
 
     try:
+
         empresa_id = session["empresa_id"]
 
         estatisticas = executar(
             """
             SELECT
-                (SELECT COUNT(*) FROM clientes
-                 WHERE empresa_id = %s AND ativo = TRUE) AS clientes,
+                (
+                    SELECT COUNT(*)
+                    FROM clientes
+                    WHERE empresa_id = %s
+                    AND ativo = TRUE
+                ) AS clientes,
 
-                (SELECT COUNT(*) FROM produtos
-                 WHERE empresa_id = %s AND ativo = TRUE) AS produtos,
+                (
+                    SELECT COUNT(*)
+                    FROM produtos
+                    WHERE empresa_id = %s
+                    AND ativo = TRUE
+                ) AS produtos,
 
-                (SELECT COUNT(*) FROM pedidos
-                 WHERE empresa_id = %s
-                 AND LOWER(status) NOT IN ('cancelado', 'cancelada')
+                (
+                    SELECT COUNT(*)
+                    FROM pedidos
+                    WHERE empresa_id = %s
+                    AND LOWER(status) NOT IN ('cancelado', 'cancelada')
                 ) AS vendas,
 
-                (SELECT COALESCE(SUM(total), 0)
-                 FROM pedidos
-                 WHERE empresa_id = %s
-                 AND LOWER(status) NOT IN ('cancelado', 'cancelada')
+                (
+                    SELECT COALESCE(SUM(total), 0)
+                    FROM pedidos
+                    WHERE empresa_id = %s
+                    AND LOWER(status) NOT IN ('cancelado', 'cancelada')
                 ) AS faturamento
             """,
-            (empresa_id, empresa_id, empresa_id, empresa_id),
+            (
+                empresa_id,
+                empresa_id,
+                empresa_id,
+                empresa_id
+            ),
             fetchone=True
         )
 
@@ -447,7 +627,8 @@ def api_dashboard():
                 COALESCE(SUM(total), 0) AS faturamento
             FROM pedidos
             WHERE empresa_id = %s
-              AND EXTRACT(YEAR FROM data_venda) = EXTRACT(YEAR FROM CURRENT_DATE)
+              AND EXTRACT(YEAR FROM data_venda) =
+                  EXTRACT(YEAR FROM CURRENT_DATE)
               AND LOWER(status) NOT IN ('cancelado', 'cancelada')
             GROUP BY mes, numero_mes
             ORDER BY numero_mes
@@ -463,8 +644,13 @@ def api_dashboard():
         })
 
     except Exception:
+
         logger.exception("Erro no dashboard")
-        return resposta_erro("Erro ao carregar dashboard.", 500)
+
+        return resposta_erro(
+            "Erro ao carregar dashboard.",
+            500
+        )
 
 
 # ============================================================
@@ -474,6 +660,7 @@ def api_dashboard():
 @app.route("/api/me")
 @login_required
 def api_me():
+
     return jsonify({
         "usuario_id": session.get("usuario_id"),
         "empresa_id": session.get("empresa_id"),
@@ -487,40 +674,68 @@ def api_me():
 # ============================================================
 
 CONFIGURACOES = {
+
     "clientes": {
         "campos": [
-            "nome", "documento", "telefone",
-            "email", "endereco", "observacao"
+            "nome",
+            "documento",
+            "telefone",
+            "email",
+            "endereco",
+            "observacao"
         ],
         "obrigatorios": ["nome"]
     },
+
     "fornecedores": {
         "campos": [
-            "nome", "documento", "telefone",
-            "email", "endereco", "observacao"
+            "nome",
+            "documento",
+            "telefone",
+            "email",
+            "endereco",
+            "observacao"
         ],
         "obrigatorios": ["nome"]
     },
+
     "produtos": {
         "campos": [
-            "nome", "descricao", "categoria", "codigo",
-            "preco", "custo", "estoque",
-            "estoque_minimo", "unidade"
+            "nome",
+            "descricao",
+            "categoria",
+            "codigo",
+            "preco",
+            "custo",
+            "estoque",
+            "estoque_minimo",
+            "unidade"
         ],
         "obrigatorios": ["nome"]
     },
+
     "insumos": {
         "campos": [
-            "nome", "codigo", "unidade",
-            "custo_unitario", "estoque", "estoque_minimo"
+            "nome",
+            "codigo",
+            "unidade",
+            "custo_unitario",
+            "estoque",
+            "estoque_minimo"
         ],
         "obrigatorios": ["nome"]
     },
+
     "despesas": {
         "campos": [
-            "descricao", "categoria", "valor",
-            "data_despesa", "vencimento",
-            "status", "forma_pagamento", "observacao"
+            "descricao",
+            "categoria",
+            "valor",
+            "data_despesa",
+            "vencimento",
+            "status",
+            "forma_pagamento",
+            "observacao"
         ],
         "obrigatorios": ["descricao", "valor"]
     }
@@ -557,29 +772,39 @@ def criar_crud(nome_tabela, configuracao):
         dados = dados_json()
 
         faltando = [
-            campo for campo in configuracao["obrigatorios"]
+            campo
+            for campo in configuracao["obrigatorios"]
             if dados.get(campo) in (None, "")
         ]
 
         if faltando:
+
             return resposta_erro(
                 "Campos obrigatórios: " + ", ".join(faltando)
             )
 
         campos = [
-            campo for campo in configuracao["campos"]
+            campo
+            for campo in configuracao["campos"]
             if campo in dados
         ]
 
         if not campos:
-            return resposta_erro("Nenhum campo válido enviado.")
+
+            return resposta_erro(
+                "Nenhum campo válido enviado."
+            )
 
         valores = [dados[campo] for campo in campos]
 
         colunas = ["empresa_id"] + campos
+
         parametros = [empresa_id] + valores
 
-        placeholders = ", ".join(["%s"] * len(colunas))
+        placeholders = ", ".join(
+            ["%s"] * len(colunas)
+        )
+
         nomes_colunas = ", ".join(colunas)
 
         sql = f"""
@@ -589,6 +814,7 @@ def criar_crud(nome_tabela, configuracao):
         """
 
         try:
+
             registro = executar(
                 sql,
                 tuple(parametros),
@@ -598,8 +824,16 @@ def criar_crud(nome_tabela, configuracao):
             return jsonify(registro), 201
 
         except Exception:
-            logger.exception("Erro ao inserir %s", nome_tabela)
-            return resposta_erro("Não foi possível salvar o registro.", 500)
+
+            logger.exception(
+                "Erro ao inserir %s",
+                nome_tabela
+            )
+
+            return resposta_erro(
+                "Não foi possível salvar o registro.",
+                500
+            )
 
     @app.route(
         f"/api/{nome_tabela}/<int:registro_id>",
@@ -614,10 +848,12 @@ def criar_crud(nome_tabela, configuracao):
         if request.method == "DELETE":
 
             try:
+
                 registro = executar(
                     f"""
                     DELETE FROM {nome_tabela}
-                    WHERE id = %s AND empresa_id = %s
+                    WHERE id = %s
+                    AND empresa_id = %s
                     RETURNING id
                     """,
                     (registro_id, empresa_id),
@@ -625,37 +861,65 @@ def criar_crud(nome_tabela, configuracao):
                 )
 
                 if not registro:
-                    return resposta_erro("Registro não encontrado.", 404)
 
-                return jsonify({"mensagem": "Registro excluído."})
+                    return resposta_erro(
+                        "Registro não encontrado.",
+                        404
+                    )
+
+                return jsonify({
+                    "mensagem": "Registro excluído."
+                })
 
             except Exception:
-                logger.exception("Erro ao excluir %s", nome_tabela)
-                return resposta_erro("Não foi possível excluir.", 500)
+
+                logger.exception(
+                    "Erro ao excluir %s",
+                    nome_tabela
+                )
+
+                return resposta_erro(
+                    "Não foi possível excluir.",
+                    500
+                )
 
         dados = dados_json()
 
         campos = [
-            campo for campo in configuracao["campos"]
+            campo
+            for campo in configuracao["campos"]
             if campo in dados
         ]
 
         if not campos:
-            return resposta_erro("Nenhum campo válido enviado.")
+
+            return resposta_erro(
+                "Nenhum campo válido enviado."
+            )
 
         atribuicoes = ", ".join(
-            f"{campo} = %s" for campo in campos
+            f"{campo} = %s"
+            for campo in campos
         )
 
-        parametros = [dados[campo] for campo in campos]
-        parametros.extend([registro_id, empresa_id])
+        parametros = [
+            dados[campo]
+            for campo in campos
+        ]
+
+        parametros.extend([
+            registro_id,
+            empresa_id
+        ])
 
         try:
+
             registro = executar(
                 f"""
                 UPDATE {nome_tabela}
                 SET {atribuicoes}
-                WHERE id = %s AND empresa_id = %s
+                WHERE id = %s
+                AND empresa_id = %s
                 RETURNING *
                 """,
                 tuple(parametros),
@@ -663,13 +927,25 @@ def criar_crud(nome_tabela, configuracao):
             )
 
             if not registro:
-                return resposta_erro("Registro não encontrado.", 404)
+
+                return resposta_erro(
+                    "Registro não encontrado.",
+                    404
+                )
 
             return jsonify(registro)
 
         except Exception:
-            logger.exception("Erro ao atualizar %s", nome_tabela)
-            return resposta_erro("Não foi possível atualizar.", 500)
+
+            logger.exception(
+                "Erro ao atualizar %s",
+                nome_tabela
+            )
+
+            return resposta_erro(
+                "Não foi possível atualizar.",
+                500
+            )
 
 
 for tabela, configuracao in CONFIGURACOES.items():
@@ -677,7 +953,7 @@ for tabela, configuracao in CONFIGURACOES.items():
 
 
 # ============================================================
-# API: PRODUTOS COM ESTOQUE
+# API: ESTOQUE
 # ============================================================
 
 @app.route("/api/estoque")
@@ -689,15 +965,20 @@ def api_estoque():
     produtos = executar(
         """
         SELECT
-            id, nome, estoque, estoque_minimo,
-            unidade, custo, preco,
+            id,
+            nome,
+            estoque,
+            estoque_minimo,
+            unidade,
+            custo,
+            preco,
             CASE
                 WHEN estoque <= estoque_minimo THEN 'Baixo'
                 ELSE 'Normal'
             END AS situacao
         FROM produtos
         WHERE empresa_id = %s
-          AND ativo = TRUE
+        AND ativo = TRUE
         ORDER BY nome
         """,
         (empresa_id,),
@@ -707,11 +988,15 @@ def api_estoque():
     insumos = executar(
         """
         SELECT
-            id, nome, estoque, estoque_minimo,
-            unidade, custo_unitario
+            id,
+            nome,
+            estoque,
+            estoque_minimo,
+            unidade,
+            custo_unitario
         FROM insumos
         WHERE empresa_id = %s
-          AND ativo = TRUE
+        AND ativo = TRUE
         ORDER BY nome
         """,
         (empresa_id,),
@@ -762,21 +1047,34 @@ def api_pedidos():
 
     produto_id = dados.get("produto_id")
     cliente_id = dados.get("cliente_id")
-    quantidade = numero(dados.get("quantidade"), 1)
-    desconto = numero(dados.get("desconto"), 0)
+
+    quantidade = numero(
+        dados.get("quantidade"),
+        1
+    )
+
+    desconto = numero(
+        dados.get("desconto"),
+        0
+    )
 
     if not produto_id or quantidade <= 0 or desconto < 0:
-        return resposta_erro("Dados de venda inválidos.")
+
+        return resposta_erro(
+            "Dados de venda inválidos."
+        )
 
     try:
+
         with transaction():
+
             produto = executar(
                 """
                 SELECT *
                 FROM produtos
                 WHERE id = %s
-                  AND empresa_id = %s
-                  AND ativo = TRUE
+                AND empresa_id = %s
+                AND ativo = TRUE
                 FOR UPDATE
                 """,
                 (produto_id, empresa_id),
@@ -792,13 +1090,14 @@ def api_pedidos():
             cliente = None
 
             if cliente_id:
+
                 cliente = executar(
                     """
                     SELECT id, nome
                     FROM clientes
                     WHERE id = %s
-                      AND empresa_id = %s
-                      AND ativo = TRUE
+                    AND empresa_id = %s
+                    AND ativo = TRUE
                     """,
                     (cliente_id, empresa_id),
                     fetchone=True
@@ -808,11 +1107,17 @@ def api_pedidos():
                     raise ValueError("Cliente não encontrado.")
 
             valor_unitario = numero(produto["preco"])
+
             custo_unitario = numero(produto["custo"])
-            total = quantidade * valor_unitario - desconto
+
+            total = (
+                quantidade * valor_unitario
+            ) - desconto
 
             if total < 0:
-                raise ValueError("Desconto maior que o valor da venda.")
+                raise ValueError(
+                    "Desconto maior que o valor da venda."
+                )
 
             pedido = executar(
                 """
@@ -831,7 +1136,8 @@ def api_pedidos():
                     forma_pagamento
                 )
                 VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                    %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s
                 )
                 RETURNING *
                 """,
@@ -856,19 +1162,32 @@ def api_pedidos():
                 """
                 UPDATE produtos
                 SET estoque = estoque - %s
-                WHERE id = %s AND empresa_id = %s
+                WHERE id = %s
+                AND empresa_id = %s
                 """,
-                (quantidade, produto_id, empresa_id)
+                (
+                    quantidade,
+                    produto_id,
+                    empresa_id
+                )
             )
 
             executar(
                 """
                 INSERT INTO movimentos_estoque (
-                    empresa_id, produto_id, tipo,
-                    quantidade, descricao, origem, origem_id,
+                    empresa_id,
+                    produto_id,
+                    tipo,
+                    quantidade,
+                    descricao,
+                    origem,
+                    origem_id,
                     usuario_id
                 )
-                VALUES (%s, %s, 'SAIDA', %s, %s, 'VENDA', %s, %s)
+                VALUES (
+                    %s, %s, 'SAIDA', %s,
+                    %s, 'VENDA', %s, %s
+                )
                 """,
                 (
                     empresa_id,
@@ -883,10 +1202,18 @@ def api_pedidos():
             executar(
                 """
                 INSERT INTO movimentacoes_financeiras (
-                    empresa_id, tipo, descricao,
-                    categoria, valor, origem, origem_id
+                    empresa_id,
+                    tipo,
+                    descricao,
+                    categoria,
+                    valor,
+                    origem,
+                    origem_id
                 )
-                VALUES (%s, 'ENTRADA', %s, %s, %s, 'VENDA', %s)
+                VALUES (
+                    %s, 'ENTRADA', %s, %s, %s,
+                    'VENDA', %s
+                )
                 """,
                 (
                     empresa_id,
@@ -900,11 +1227,17 @@ def api_pedidos():
         return jsonify(pedido), 201
 
     except ValueError as erro:
+
         return resposta_erro(str(erro))
 
     except Exception:
+
         logger.exception("Erro ao registrar venda")
-        return resposta_erro("Não foi possível registrar a venda.", 500)
+
+        return resposta_erro(
+            "Não foi possível registrar a venda.",
+            500
+        )
 
 
 # ============================================================
@@ -920,13 +1253,25 @@ def api_relatorio_financeiro():
     resultado = executar(
         """
         SELECT
-            COALESCE(SUM(
-                CASE WHEN tipo = 'ENTRADA' THEN valor ELSE 0 END
-            ), 0) AS entradas,
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN tipo = 'ENTRADA' THEN valor
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS entradas,
 
-            COALESCE(SUM(
-                CASE WHEN tipo = 'SAIDA' THEN valor ELSE 0 END
-            ), 0) AS saidas
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN tipo = 'SAIDA' THEN valor
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS saidas
 
         FROM movimentacoes_financeiras
         WHERE empresa_id = %s
@@ -952,8 +1297,16 @@ def api_empresa():
 
     empresa = executar(
         """
-        SELECT id, nome, cnpj, telefone, email,
-               endereco, plano, ativo, criado_em
+        SELECT
+            id,
+            nome,
+            cnpj,
+            telefone,
+            email,
+            endereco,
+            plano,
+            ativo,
+            criado_em
         FROM empresas
         WHERE id = %s
         """,
@@ -962,7 +1315,11 @@ def api_empresa():
     )
 
     if not empresa:
-        return resposta_erro("Empresa não encontrada.", 404)
+
+        return resposta_erro(
+            "Empresa não encontrada.",
+            404
+        )
 
     return jsonify(empresa)
 
@@ -975,17 +1332,27 @@ def api_empresa():
 def pagina_nao_encontrada(erro):
 
     if request.path.startswith("/api/"):
-        return jsonify({"erro": "Endpoint não encontrado."}), 404
+
+        return jsonify({
+            "erro": "Endpoint não encontrado."
+        }), 404
 
     return "Página não encontrada.", 404
 
 
 @app.errorhandler(500)
 def erro_interno(erro):
-    logger.exception("Erro interno: %s", erro)
+
+    logger.exception(
+        "Erro interno: %s",
+        erro
+    )
 
     if request.path.startswith("/api/"):
-        return jsonify({"erro": "Erro interno do servidor."}), 500
+
+        return jsonify({
+            "erro": "Erro interno do servidor."
+        }), 500
 
     return "Erro interno do servidor.", 500
 
@@ -996,18 +1363,11 @@ def erro_interno(erro):
 
 if __name__ == "__main__":
 
-    if len(sys.argv) > 1 and sys.argv[1] == "criar-admin":
-
-        with app.app_context():
-            criar_admin()
-
-    else:
-
-        app.run(
-            host="0.0.0.0",
-            port=int(os.getenv("PORT", 5000)),
-            debug=(
-                os.getenv("FLASK_DEBUG", "false").lower()
-                == "true"
-            )
+    app.run(
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", 5000)),
+        debug=(
+            os.getenv("FLASK_DEBUG", "false").lower()
+            == "true"
         )
+    )
