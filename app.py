@@ -484,18 +484,30 @@ def cadastro():
 
         return redirect(url_for("cadastro"))
 
-    except psycopg2.Error as erro:
+   
+except psycopg2.Error as erro:
 
-        logger.exception("Erro PostgreSQL no cadastro")
+    db = g.get("db")
 
-        # O detalhe técnico fica nos logs do Render.
-        # A mensagem apresentada ao usuário é mais segura.
-        flash(
-            "O banco de dados recusou o cadastro. Verifique os dados ou tente novamente.",
-            "error"
-        )
+    if db:
+        db.rollback()
 
-        return redirect(url_for("cadastro"))
+    logger.error("========== ERRO POSTGRESQL NO CADASTRO ==========")
+    logger.error("Mensagem: %s", erro)
+    logger.error("Código SQLSTATE: %s", erro.pgcode)
+    logger.error("Detalhes: %s", erro.diag.message_detail)
+    logger.error("Restrição: %s", erro.diag.constraint_name)
+    logger.error("Tabela: %s", erro.diag.table_name)
+    logger.exception("Detalhes completos do erro")
+    logger.error("=================================================")
+
+    flash(
+        "Falha no cadastro. Consulte os logs do servidor.",
+        "error"
+    )
+
+    return redirect(url_for("cadastro"))
+
 
     except Exception:
 
