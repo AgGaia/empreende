@@ -1,17 +1,30 @@
 
 import os
-import sqlite3
-import logging
-from contextlib import contextmanager
-from functools import wraps
-from datetime import datetime, timedelta
+import sys
+import click
+import psycopg2
+
 from decimal import Decimal, InvalidOperation
+from datetime import date
+from functools import wraps
 
 from flask import (
-    Flask, render_template, request, redirect,
-    url_for, session, jsonify, flash
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    jsonify,
+    flash
 )
-from werkzeug.security import generate_password_hash, check_password_hash
+
+from psycopg2.extras import RealDictCursor
+from werkzeug.security import (
+    generate_password_hash,
+    check_password_hash
+)
+
 from dotenv import load_dotenv
 
 
@@ -21,240 +34,146 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
-DATABASE = os.path.join(INSTANCE_DIR, "empreende.db")
+app = Flask(__name__)
 
-os.makedirs(INSTANCE_DIR, exist_ok=True)
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
 
-app = Flask(
-    __name__,
-    template_folder="templates",
-    static_folder="static"
-)
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-app.config.update(
-    SECRET_KEY=os.getenv(
-        "SECRET_KEY",
-        "empreendeja-chave-local-altere-em-producao"
-    ),
-    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "0") == "1"
-)
+if not app.config["SECRET_KEY"]:
+    raise RuntimeError("Configure SECRET_KEY nas variáveis de ambiente.")
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-
-BANCO_INICIALIZADO = False
+if not DATABASE_URL:
+    raise RuntimeError("Configure DATABASE_URL com a conexão do Supabase.")
 
 
 # ============================================================
-# CONEXÃO SQLITE
+# CONEXÃO COM SUPABASE POSTGRESQL
 # ============================================================
 
-@contextmanager
-def conectar_banco():
-    conn = sqlite3.connect(DATABASE, timeout=30)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
+def conectar():
+    url = DATABASE_URL
+
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+
+    return psycopg2.connect(
+        url,
+        cursor_factory=RealDictCursor,
+        connect_timeout=15,
+        sslmode="require"
+    )
+
+
+def consultar(sql, parametros=(), um=False):
+    conexao = conectar()
 
     try:
-        yield conn
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
+        with conexao.cursor() as cursor:
+            cursor.execute(sql, parametros)
+
+            if cursor.description:
+                resultado = cursor.fetchall()
+
+                if um:
+                    return resultado[0] if resultado else None
+
+                return resultado
+
+            return None
+
     finally:
-        conn.close()
+        conexao.close()
 
 
-def inicializar_banco():
-    global BANCO_INICIALIZADO
+def executar(sql, parametros=(), retornar=False):
+    conexao = conectar()
 
-    if BANCO_INICIALIZADO:
-        return
+    try:
+        with conexao:
+            with conexao.cursor() as cursor:
+                cursor.execute(sql, parametros)
 
-    os.makedirs(INSTANCE_DIR, exist_ok=True)
+                if retornar:
+                    return cursor.fetchone()
 
-    with conectar_banco() as conn:
-        conn.executescript("""
-            CREATE TABLE IF NOT EXISTS empresas (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nome TEXT NOT NULL,
-                email TEXT,
-                telefone TEXT,
-                documento TEXT,
-                criado_em TEXT DEFAULT CURRENT_TIMESTAMP
-            );
+                return True
 
-            CREATE TABLE IF NOT EXISTS usuarios (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                empresa_id INTEGER NOT NULL,
-                nome TEXT NOT NULL,
-                email TEXT NOT NULL UNIQUE,
-                senha_hash TEXT NOT NULL,
-                perfil TEXT DEFAULT 'admin',
-                ativo INTEGER DEFAULT 1,
-                criado_em TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id) REFERENCES empresas(id)
-            );
+    except Exception:
+        conexao.rollback()
+        raise
 
-            CREATE TABLE IF NOT EXISTS clientes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                empresa_id INTEGER NOT NULL,
-                nome TEXT NOT NULL,
-                email TEXT,
-                telefone TEXT,
-                endereco TEXT,
-                observacoes TEXT,
-                criado_em TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id) REFERENCES empresas(id)
-            );
-
-            CREATE TABLE IF NOT EXISTS produtos (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                empresa_id INTEGER NOT NULL,
-                nome TEXT NOT NULL,
-                descricao TEXT,
-                categoria TEXT,
-                quantidade REAL DEFAULT 0,
-                custo REAL DEFAULT 0,
-                preco REAL DEFAULT 0,
-                estoque_minimo REAL DEFAULT 0,
-                criado_em TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id) REFERENCES empresas(id)
-            );
-
-            CREATE TABLE IF NOT EXISTS pedidos (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                empresa_id INTEGER NOT NULL,
-                cliente_id INTEGER,
-                produto_id INTEGER,
-                produto TEXT NOT NULL,
-                quantidade REAL DEFAULT 1,
-                valor_unitario REAL DEFAULT 0,
-                total REAL DEFAULT 0,
-                status TEXT DEFAULT 'concluido',
-                data TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id) REFERENCES empresas(id),
-                FOREIGN KEY (cliente_id) REFERENCES clientes(id),
-                FOREIGN KEY (produto_id) REFERENCES produtos(id)
-            );
-
-            CREATE TABLE IF NOT EXISTS despesas (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                empresa_id INTEGER NOT NULL,
-                descricao TEXT NOT NULL,
-                categoria TEXT,
-                valor REAL DEFAULT 0,
-                data TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id) REFERENCES empresas(id)
-            );
-
-            CREATE TABLE IF NOT EXISTS conversas (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                empresa_id INTEGER NOT NULL,
-                usuario_id INTEGER NOT NULL,
-                pergunta TEXT NOT NULL,
-                resposta TEXT,
-                data TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (empresa_id) REFERENCES empresas(id),
-                FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_usuarios_empresa
-                ON usuarios(empresa_id);
-
-            CREATE INDEX IF NOT EXISTS idx_clientes_empresa
-                ON clientes(empresa_id);
-
-            CREATE INDEX IF NOT EXISTS idx_produtos_empresa
-                ON produtos(empresa_id);
-
-            CREATE INDEX IF NOT EXISTS idx_pedidos_empresa
-                ON pedidos(empresa_id);
-
-            CREATE INDEX IF NOT EXISTS idx_despesas_empresa
-                ON despesas(empresa_id);
-        """)
-
-    BANCO_INICIALIZADO = True
-    logger.info("Banco SQLite inicializado: %s", DATABASE)
-
-
-@app.before_request
-def preparar_banco():
-    inicializar_banco()
+    finally:
+        conexao.close()
 
 
 # ============================================================
 # FUNÇÕES AUXILIARES
 # ============================================================
 
-def usuario_atual():
-    return {
-        "id": session.get("usuario_id"),
-        "empresa_id": session.get("empresa_id"),
-        "nome": session.get("nome"),
-        "email": session.get("email"),
-        "perfil": session.get("perfil")
-    }
-
-
-def empresa_id():
-    return session.get("empresa_id")
-
-
-def exigir_login():
-    def decorator(func):
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            if not session.get("usuario_id"):
-                if request.path.startswith("/api/"):
-                    return jsonify({
-                        "sucesso": False,
-                        "erro": "Faça login para continuar."
-                    }), 401
-
-                return redirect(url_for("login"))
-
-            return func(*args, **kwargs)
-        return wrapper
-    return decorator
-
-
-def obter_json():
-    return request.get_json(silent=True) or {}
-
-
 def resposta_erro(mensagem, status=400):
     return jsonify({
         "sucesso": False,
-        "erro": mensagem
+        "mensagem": mensagem
     }), status
 
 
-def valor_decimal(valor, padrao=0):
-    try:
-        if valor is None or str(valor).strip() == "":
-            return float(padrao)
+def obter_empresa():
+    return session.get("empresa_id")
 
+
+def obter_valor_decimal(valor, campo):
+    try:
         numero = Decimal(str(valor).replace(",", "."))
 
-        if not numero.is_finite():
-            return float(padrao)
+        if not numero.is_finite() or numero < 0:
+            raise ValueError()
 
-        return float(numero)
+        return numero
 
     except (InvalidOperation, ValueError, TypeError):
-        return float(padrao)
+        raise ValueError(f"Valor inválido no campo {campo}.")
+
+
+def usuario_logado(funcao):
+    @wraps(funcao)
+    def verificar(*args, **kwargs):
+        if not session.get("usuario_id"):
+            return jsonify({
+                "sucesso": False,
+                "mensagem": "Sessão expirada."
+            }), 401
+
+        return funcao(*args, **kwargs)
+
+    return verificar
+
+
+def empresa_ativa():
+    empresa_id = obter_empresa()
+
+    if not empresa_id:
+        return False
+
+    empresa = consultar(
+        """
+        SELECT id
+        FROM empresas
+        WHERE id = %s AND ativo = TRUE
+        """,
+        (empresa_id,),
+        um=True
+    )
+
+    return empresa is not None
+
+
+def obter_dados_json():
+    return request.get_json(silent=True) or {}
 
 
 # ============================================================
-# INÍCIO
+# PÁGINAS
 # ============================================================
 
 @app.route("/")
@@ -265,14 +184,10 @@ def inicio():
     return redirect(url_for("login"))
 
 
-# ============================================================
-# LOGIN
-# ============================================================
-
 @app.route("/login", methods=["GET", "POST"])
 def login():
 
-    if session.get("usuario_id") and request.method == "GET":
+    if session.get("usuario_id"):
         return redirect(url_for("dashboard"))
 
     if request.method == "POST":
@@ -282,208 +197,190 @@ def login():
 
         if not email or not senha:
             flash("Informe seu e-mail e sua senha.", "erro")
-            return render_template("login.html")
+            return redirect(url_for("login"))
 
-        with conectar_banco() as conn:
-            usuario = conn.execute("""
-                SELECT *
-                FROM usuarios
-                WHERE email = ?
-                  AND ativo = 1
-            """, (email,)).fetchone()
+        usuario = consultar(
+            """
+            SELECT
+                u.id,
+                u.nome,
+                u.email,
+                u.senha_hash,
+                u.perfil,
+                u.empresa_id,
+                u.ativo,
+                e.ativo AS empresa_ativa
+            FROM usuarios u
+            INNER JOIN empresas e
+                ON e.id = u.empresa_id
+            WHERE LOWER(u.email) = %s
+            LIMIT 1
+            """,
+            (email,),
+            um=True
+        )
 
-        if usuario and check_password_hash(
-            usuario["senha_hash"], senha
+        if (
+            not usuario
+            or not usuario["ativo"]
+            or not usuario["empresa_ativa"]
+            or not check_password_hash(
+                usuario["senha_hash"], senha
+            )
         ):
-            session.clear()
+            flash("E-mail ou senha incorretos.", "erro")
+            return redirect(url_for("login"))
 
-            session["usuario_id"] = usuario["id"]
-            session["empresa_id"] = usuario["empresa_id"]
-            session["nome"] = usuario["nome"]
-            session["email"] = usuario["email"]
-            session["perfil"] = usuario["perfil"]
+        session.clear()
 
-            # Mantém a sessão por até 30 dias.
-            session.permanent = True
+        session["usuario_id"] = usuario["id"]
+        session["empresa_id"] = usuario["empresa_id"]
+        session["nome"] = usuario["nome"]
+        session["perfil"] = usuario["perfil"]
 
-            flash("Login realizado com sucesso!", "sucesso")
-            return redirect(url_for("dashboard"))
-
-        flash("E-mail ou senha incorretos.", "erro")
+        return redirect(url_for("dashboard"))
 
     return render_template("login.html")
 
 
-# ============================================================
-# CADASTRO
-# ============================================================
+@app.route("/dashboard")
+@usuario_logado
+def dashboard():
 
-@app.route("/cadastro", methods=["GET", "POST"])
-def cadastro():
+    if not empresa_ativa():
+        session.clear()
+        return redirect(url_for("login"))
 
-    if request.method == "POST":
+    return render_template(
+        "index.html",
+        nome=session.get("nome"),
+        perfil=session.get("perfil")
+    )
 
-        nome = request.form.get("nome", "").strip()
-        empresa = request.form.get("empresa", nome).strip()
-        email = request.form.get("email", "").strip().lower()
-        senha = request.form.get("senha", "")
-
-        if not nome or not empresa or not email or not senha:
-            flash("Preencha todos os campos obrigatórios.", "erro")
-            return render_template("cadastro.html")
-
-        if len(senha) < 6:
-            flash("A senha precisa ter pelo menos 6 caracteres.", "erro")
-            return render_template("cadastro.html")
-
-        senha_hash = generate_password_hash(senha)
-
-        try:
-            with conectar_banco() as conn:
-
-                cursor = conn.execute("""
-                    INSERT INTO empresas (nome, email)
-                    VALUES (?, ?)
-                """, (empresa, email))
-
-                nova_empresa_id = cursor.lastrowid
-
-                conn.execute("""
-                    INSERT INTO usuarios (
-                        empresa_id,
-                        nome,
-                        email,
-                        senha_hash,
-                        perfil
-                    )
-                    VALUES (?, ?, ?, ?, 'admin')
-                """, (
-                    nova_empresa_id,
-                    nome,
-                    email,
-                    senha_hash
-                ))
-
-            flash(
-                "Cadastro realizado com sucesso! Faça seu login.",
-                "sucesso"
-            )
-            return redirect(url_for("login"))
-
-        except sqlite3.IntegrityError:
-            flash("Este e-mail já está cadastrado.", "erro")
-
-        except Exception:
-            logger.exception("Erro durante o cadastro.")
-            flash("Não foi possível concluir o cadastro.", "erro")
-
-    return render_template("cadastro.html")
-
-
-# ============================================================
-# SAIR E RECUPERAÇÃO DE SENHA
-# ============================================================
 
 @app.route("/sair")
 def sair():
     session.clear()
-    flash("Você saiu do sistema.", "sucesso")
-    return redirect(url_for("login"))
-
-
-@app.route("/esqueci-senha")
-def esqueci_senha():
-    flash(
-        "A recuperação de senha ainda não está configurada.",
-        "aviso"
-    )
     return redirect(url_for("login"))
 
 
 # ============================================================
-# DASHBOARD
+# DASHBOARD / ESTATÍSTICAS
 # ============================================================
-
-@app.route("/dashboard")
-@exigir_login()
-def dashboard():
-    return render_template(
-        "index.html",
-        nome=session.get("nome", "Usuário"),
-        email=session.get("email", ""),
-        perfil=session.get("perfil", "admin")
-    )
-
-
-@app.route("/api/me")
-@exigir_login()
-def api_me():
-    return jsonify({
-        "sucesso": True,
-        "usuario": usuario_atual()
-    })
-
 
 @app.route("/api/dashboard")
-@exigir_login()
+@usuario_logado
 def api_dashboard():
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
-    with conectar_banco() as conn:
+    if not empresa_ativa():
+        return resposta_erro("Empresa não encontrada ou inativa.", 403)
 
-        clientes = conn.execute("""
-            SELECT COUNT(*) AS total
-            FROM clientes
-            WHERE empresa_id = ?
-        """, (eid,)).fetchone()["total"]
+    try:
 
-        produtos = conn.execute("""
-            SELECT COUNT(*) AS total
-            FROM produtos
-            WHERE empresa_id = ?
-        """, (eid,)).fetchone()["total"]
+        estatisticas = consultar(
+            """
+            SELECT
+                COALESCE((
+                    SELECT SUM(valor)
+                    FROM pedidos
+                    WHERE empresa_id = %s
+                    AND status NOT IN ('cancelado', 'cancelada')
+                ), 0) AS faturamento,
 
-        estoque_baixo = conn.execute("""
-            SELECT COUNT(*) AS total
-            FROM produtos
-            WHERE empresa_id = ?
-              AND quantidade <= estoque_minimo
-        """, (eid,)).fetchone()["total"]
+                (
+                    SELECT COUNT(*)
+                    FROM clientes
+                    WHERE empresa_id = %s
+                ) AS clientes,
 
-        vendas = conn.execute("""
-            SELECT COALESCE(SUM(total), 0) AS total
+                (
+                    SELECT COUNT(*)
+                    FROM produtos
+                    WHERE empresa_id = %s
+                ) AS produtos,
+
+                (
+                    SELECT COUNT(*)
+                    FROM pedidos
+                    WHERE empresa_id = %s
+                ) AS pedidos,
+
+                COALESCE((
+                    SELECT SUM(valor)
+                    FROM despesas
+                    WHERE empresa_id = %s
+                ), 0) AS despesas
+            """,
+            (
+                empresa_id,
+                empresa_id,
+                empresa_id,
+                empresa_id,
+                empresa_id
+            ),
+            um=True
+        )
+
+        faturamento = Decimal(str(estatisticas["faturamento"]))
+        despesas = Decimal(str(estatisticas["despesas"]))
+
+        estatisticas["saldo"] = faturamento - despesas
+
+        for chave in ["faturamento", "despesas", "saldo"]:
+            estatisticas[chave] = float(estatisticas[chave])
+
+        pedidos_recentes = consultar(
+            """
+            SELECT
+                c.nome AS cliente,
+                p.nome AS produto,
+                v.data,
+                v.valor,
+                v.status
+            FROM pedidos v
+            INNER JOIN clientes c
+                ON c.id = v.cliente_id
+            INNER JOIN produtos p
+                ON p.id = v.produto_id
+            WHERE v.empresa_id = %s
+            ORDER BY v.id DESC
+            LIMIT 5
+            """,
+            (empresa_id,)
+        )
+
+        faturamento_mensal = consultar(
+            """
+            SELECT
+                EXTRACT(MONTH FROM data)::INTEGER AS numero_mes,
+                SUM(valor) AS faturamento
             FROM pedidos
-            WHERE empresa_id = ?
-              AND LOWER(status) != 'cancelado'
-        """, (eid,)).fetchone()["total"]
+            WHERE empresa_id = %s
+            AND EXTRACT(YEAR FROM data) = EXTRACT(YEAR FROM CURRENT_DATE)
+            AND status NOT IN ('cancelado', 'cancelada')
+            GROUP BY EXTRACT(MONTH FROM data)
+            ORDER BY numero_mes
+            """,
+            (empresa_id,)
+        )
 
-        despesas = conn.execute("""
-            SELECT COALESCE(SUM(valor), 0) AS total
-            FROM despesas
-            WHERE empresa_id = ?
-        """, (eid,)).fetchone()["total"]
+        for item in pedidos_recentes:
+            item["valor"] = float(item["valor"])
 
-        pedidos = conn.execute("""
-            SELECT *
-            FROM pedidos
-            WHERE empresa_id = ?
-            ORDER BY id DESC
-            LIMIT 10
-        """, (eid,)).fetchall()
+        for item in faturamento_mensal:
+            item["faturamento"] = float(item["faturamento"])
 
-    return jsonify({
-        "sucesso": True,
-        "indicadores": {
-            "clientes": clientes,
-            "produtos": produtos,
-            "estoque_baixo": estoque_baixo,
-            "vendas": vendas,
-            "despesas": despesas,
-            "saldo": vendas - despesas
-        },
-        "pedidos_recentes": [dict(p) for p in pedidos]
-    })
+        return jsonify({
+            "estatisticas": estatisticas,
+            "pedidos_recentes": pedidos_recentes,
+            "faturamento_mensal": faturamento_mensal
+        })
+
+    except Exception:
+        app.logger.exception("Erro no dashboard.")
+        return resposta_erro("Erro ao carregar o painel.", 500)
 
 
 # ============================================================
@@ -491,582 +388,753 @@ def api_dashboard():
 # ============================================================
 
 @app.route("/api/clientes", methods=["GET", "POST"])
-@exigir_login()
+@usuario_logado
 def api_clientes():
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
     if request.method == "GET":
-        with conectar_banco() as conn:
-            registros = conn.execute("""
-                SELECT *
-                FROM clientes
-                WHERE empresa_id = ?
-                ORDER BY id DESC
-            """, (eid,)).fetchall()
 
-        return jsonify([dict(c) for c in registros])
+        lista = consultar(
+            """
+            SELECT id, nome, email, telefone, cidade
+            FROM clientes
+            WHERE empresa_id = %s
+            ORDER BY nome
+            """,
+            (empresa_id,)
+        )
 
-    dados = obter_json()
+        return jsonify(lista)
+
+    dados = obter_dados_json()
+
     nome = str(dados.get("nome", "")).strip()
 
     if not nome:
         return resposta_erro("Informe o nome do cliente.")
 
-    with conectar_banco() as conn:
-        cursor = conn.execute("""
-            INSERT INTO clientes (
-                empresa_id, nome, email, telefone,
-                endereco, observacoes
-            )
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (
-            eid,
-            nome,
-            dados.get("email"),
-            dados.get("telefone"),
-            dados.get("endereco"),
-            dados.get("observacoes")
-        ))
+    try:
 
-        novo_id = cursor.lastrowid
+        cliente = executar(
+            """
+            INSERT INTO clientes
+                (empresa_id, nome, email, telefone, cidade)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                empresa_id,
+                nome,
+                dados.get("email"),
+                dados.get("telefone"),
+                dados.get("cidade")
+            ),
+            retornar=True
+        )
 
-    return jsonify({
-        "sucesso": True,
-        "id": novo_id,
-        "mensagem": "Cliente cadastrado."
-    }), 201
+        return jsonify({
+            "sucesso": True,
+            "id": cliente["id"]
+        }), 201
+
+    except Exception:
+        app.logger.exception("Erro ao cadastrar cliente.")
+        return resposta_erro("Não foi possível cadastrar o cliente.", 500)
 
 
 @app.route("/api/clientes/<int:id>", methods=["PUT", "DELETE"])
-@exigir_login()
+@usuario_logado
 def api_cliente_individual(id):
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
-    with conectar_banco() as conn:
+    cliente = consultar(
+        """
+        SELECT id FROM clientes
+        WHERE id = %s AND empresa_id = %s
+        """,
+        (id, empresa_id),
+        um=True
+    )
 
-        cliente = conn.execute("""
-            SELECT *
-            FROM clientes
-            WHERE id = ? AND empresa_id = ?
-        """, (id, eid)).fetchone()
+    if not cliente:
+        return resposta_erro("Cliente não encontrado.", 404)
 
-        if not cliente:
-            return resposta_erro("Cliente não encontrado.", 404)
+    if request.method == "DELETE":
 
-        if request.method == "DELETE":
-            conn.execute("""
+        try:
+            executar(
+                """
                 DELETE FROM clientes
-                WHERE id = ? AND empresa_id = ?
-            """, (id, eid))
+                WHERE id = %s AND empresa_id = %s
+                """,
+                (id, empresa_id)
+            )
 
-            return jsonify({
-                "sucesso": True,
-                "mensagem": "Cliente removido."
-            })
+            return jsonify({"sucesso": True})
 
-        dados = obter_json()
-        nome = str(dados.get("nome", "")).strip()
+        except psycopg2.errors.ForeignKeyViolation:
+            return resposta_erro(
+                "Não é possível excluir um cliente que possui vendas registradas."
+            )
 
-        if not nome:
-            return resposta_erro("Informe o nome do cliente.")
+        except Exception:
+            app.logger.exception("Erro ao excluir cliente.")
+            return resposta_erro("Erro ao excluir cliente.", 500)
 
-        conn.execute("""
+    dados = obter_dados_json()
+
+    nome = str(dados.get("nome", "")).strip()
+
+    if not nome:
+        return resposta_erro("Informe o nome do cliente.")
+
+    try:
+        executar(
+            """
             UPDATE clientes
-            SET nome = ?,
-                email = ?,
-                telefone = ?,
-                endereco = ?,
-                observacoes = ?
-            WHERE id = ? AND empresa_id = ?
-        """, (
-            nome,
-            dados.get("email"),
-            dados.get("telefone"),
-            dados.get("endereco"),
-            dados.get("observacoes"),
-            id,
-            eid
-        ))
+            SET nome = %s,
+                email = %s,
+                telefone = %s,
+                cidade = %s
+            WHERE id = %s AND empresa_id = %s
+            """,
+            (
+                nome,
+                dados.get("email"),
+                dados.get("telefone"),
+                dados.get("cidade"),
+                id,
+                empresa_id
+            )
+        )
 
-    return jsonify({
-        "sucesso": True,
-        "mensagem": "Cliente atualizado."
-    })
+        return jsonify({"sucesso": True})
+
+    except Exception:
+        app.logger.exception("Erro ao atualizar cliente.")
+        return resposta_erro("Erro ao atualizar cliente.", 500)
 
 
 # ============================================================
-# PRODUTOS
+# PRODUTOS E ESTOQUE
 # ============================================================
 
 @app.route("/api/produtos", methods=["GET", "POST"])
-@exigir_login()
+@usuario_logado
 def api_produtos():
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
     if request.method == "GET":
-        with conectar_banco() as conn:
-            registros = conn.execute("""
-                SELECT *
-                FROM produtos
-                WHERE empresa_id = ?
-                ORDER BY id DESC
-            """, (eid,)).fetchall()
 
-        return jsonify([dict(p) for p in registros])
+        lista = consultar(
+            """
+            SELECT id, nome, custo, preco, estoque
+            FROM produtos
+            WHERE empresa_id = %s
+            ORDER BY nome
+            """,
+            (empresa_id,)
+        )
 
-    dados = obter_json()
+        for item in lista:
+            item["custo"] = float(item["custo"])
+            item["preco"] = float(item["preco"])
+
+        return jsonify(lista)
+
+    dados = obter_dados_json()
+
     nome = str(dados.get("nome", "")).strip()
 
     if not nome:
         return resposta_erro("Informe o nome do produto.")
 
-    quantidade = valor_decimal(dados.get("quantidade"))
-    custo = valor_decimal(dados.get("custo"))
-    preco = valor_decimal(dados.get("preco"))
-    estoque_minimo = valor_decimal(dados.get("estoque_minimo"))
+    try:
 
-    if min(quantidade, custo, preco, estoque_minimo) < 0:
-        return resposta_erro("Os valores não podem ser negativos.")
+        custo = obter_valor_decimal(dados.get("custo"), "custo")
+        preco = obter_valor_decimal(dados.get("preco"), "preço")
 
-    with conectar_banco() as conn:
-        cursor = conn.execute("""
-            INSERT INTO produtos (
-                empresa_id, nome, descricao, categoria,
-                quantidade, custo, preco, estoque_minimo
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            eid,
-            nome,
-            dados.get("descricao"),
-            dados.get("categoria"),
-            quantidade,
-            custo,
-            preco,
-            estoque_minimo
-        ))
+        estoque = int(dados.get("quantidade", 0))
 
-        novo_id = cursor.lastrowid
+        if estoque < 0:
+            raise ValueError("Estoque não pode ser negativo.")
 
-    return jsonify({
-        "sucesso": True,
-        "id": novo_id,
-        "mensagem": "Produto cadastrado."
-    }), 201
+        produto = executar(
+            """
+            INSERT INTO produtos
+                (empresa_id, nome, custo, preco, estoque)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (empresa_id, nome, custo, preco, estoque),
+            retornar=True
+        )
+
+        return jsonify({
+            "sucesso": True,
+            "id": produto["id"]
+        }), 201
+
+    except (ValueError, InvalidOperation) as erro:
+        return resposta_erro(str(erro))
+
+    except Exception:
+        app.logger.exception("Erro ao cadastrar produto.")
+        return resposta_erro("Não foi possível cadastrar o produto.", 500)
 
 
 @app.route("/api/produtos/<int:id>", methods=["PUT", "DELETE"])
-@exigir_login()
+@usuario_logado
 def api_produto_individual(id):
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
-    with conectar_banco() as conn:
+    produto = consultar(
+        """
+        SELECT id FROM produtos
+        WHERE id = %s AND empresa_id = %s
+        """,
+        (id, empresa_id),
+        um=True
+    )
 
-        produto = conn.execute("""
-            SELECT *
-            FROM produtos
-            WHERE id = ? AND empresa_id = ?
-        """, (id, eid)).fetchone()
+    if not produto:
+        return resposta_erro("Produto não encontrado.", 404)
 
-        if not produto:
-            return resposta_erro("Produto não encontrado.", 404)
+    if request.method == "DELETE":
 
-        if request.method == "DELETE":
-            conn.execute("""
+        try:
+            executar(
+                """
                 DELETE FROM produtos
-                WHERE id = ? AND empresa_id = ?
-            """, (id, eid))
+                WHERE id = %s AND empresa_id = %s
+                """,
+                (id, empresa_id)
+            )
 
-            return jsonify({
-                "sucesso": True,
-                "mensagem": "Produto removido."
-            })
+            return jsonify({"sucesso": True})
 
-        dados = obter_json()
-        nome = str(dados.get("nome", "")).strip()
+        except psycopg2.errors.ForeignKeyViolation:
+            return resposta_erro(
+                "Não é possível excluir um produto que possui vendas registradas."
+            )
 
-        if not nome:
-            return resposta_erro("Informe o nome do produto.")
+        except Exception:
+            app.logger.exception("Erro ao excluir produto.")
+            return resposta_erro("Erro ao excluir produto.", 500)
 
-        quantidade = valor_decimal(
-            dados.get("quantidade"), produto["quantidade"]
-        )
-        custo = valor_decimal(dados.get("custo"), produto["custo"])
-        preco = valor_decimal(dados.get("preco"), produto["preco"])
-        estoque_minimo = valor_decimal(
-            dados.get("estoque_minimo"),
-            produto["estoque_minimo"]
-        )
+    dados = obter_dados_json()
 
-        if min(quantidade, custo, preco, estoque_minimo) < 0:
-            return resposta_erro("Os valores não podem ser negativos.")
+    nome = str(dados.get("nome", "")).strip()
 
-        conn.execute("""
+    if not nome:
+        return resposta_erro("Informe o nome do produto.")
+
+    try:
+
+        custo = obter_valor_decimal(dados.get("custo"), "custo")
+        preco = obter_valor_decimal(dados.get("preco"), "preço")
+        estoque = int(dados.get("quantidade", 0))
+
+        if estoque < 0:
+            raise ValueError("Estoque não pode ser negativo.")
+
+        executar(
+            """
             UPDATE produtos
-            SET nome = ?,
-                descricao = ?,
-                categoria = ?,
-                quantidade = ?,
-                custo = ?,
-                preco = ?,
-                estoque_minimo = ?
-            WHERE id = ? AND empresa_id = ?
-        """, (
-            nome,
-            dados.get("descricao", produto["descricao"]),
-            dados.get("categoria", produto["categoria"]),
-            quantidade,
-            custo,
-            preco,
-            estoque_minimo,
-            id,
-            eid
-        ))
+            SET nome = %s,
+                custo = %s,
+                preco = %s,
+                estoque = %s
+            WHERE id = %s AND empresa_id = %s
+            """,
+            (
+                nome,
+                custo,
+                preco,
+                estoque,
+                id,
+                empresa_id
+            )
+        )
 
-    return jsonify({
-        "sucesso": True,
-        "mensagem": "Produto atualizado."
-    })
+        return jsonify({"sucesso": True})
+
+    except (ValueError, InvalidOperation) as erro:
+        return resposta_erro(str(erro))
+
+    except Exception:
+        app.logger.exception("Erro ao atualizar produto.")
+        return resposta_erro("Erro ao atualizar produto.", 500)
 
 
 # ============================================================
-# PEDIDOS E VENDAS
+# VENDAS E PEDIDOS
 # ============================================================
 
 @app.route("/api/pedidos", methods=["GET", "POST"])
-@exigir_login()
+@usuario_logado
 def api_pedidos():
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
     if request.method == "GET":
-        with conectar_banco() as conn:
-            registros = conn.execute("""
-                SELECT *
-                FROM pedidos
-                WHERE empresa_id = ?
-                ORDER BY id DESC
-            """, (eid,)).fetchall()
 
-        return jsonify([dict(p) for p in registros])
-
-    dados = obter_json()
-
-    produto_id = dados.get("produto_id")
-    cliente_id = dados.get("cliente_id")
-    nome_produto = str(dados.get("produto", "")).strip()
-    quantidade = valor_decimal(dados.get("quantidade"), 1)
-
-    if quantidade <= 0:
-        return resposta_erro("A quantidade precisa ser maior que zero.")
-
-    with conectar_banco() as conn:
-
-        produto = None
-
-        if produto_id:
-            produto = conn.execute("""
-                SELECT *
-                FROM produtos
-                WHERE id = ? AND empresa_id = ?
-            """, (produto_id, eid)).fetchone()
-
-        elif nome_produto:
-            produto = conn.execute("""
-                SELECT *
-                FROM produtos
-                WHERE LOWER(nome) = LOWER(?)
-                  AND empresa_id = ?
-                LIMIT 1
-            """, (nome_produto, eid)).fetchone()
-
-        if not produto:
-            return resposta_erro("Produto não encontrado.", 404)
-
-        if produto["quantidade"] < quantidade:
-            return resposta_erro("Estoque insuficiente.")
-
-        if cliente_id:
-            cliente = conn.execute("""
-                SELECT id
-                FROM clientes
-                WHERE id = ? AND empresa_id = ?
-            """, (cliente_id, eid)).fetchone()
-
-            if not cliente:
-                return resposta_erro("Cliente não encontrado.", 404)
-
-        valor_unitario = valor_decimal(
-            dados.get("valor_unitario"),
-            produto["preco"]
+        lista = consultar(
+            """
+            SELECT
+                v.id,
+                c.nome AS cliente,
+                p.nome AS produto,
+                v.quantidade,
+                v.valor,
+                v.data,
+                v.status
+            FROM pedidos v
+            INNER JOIN clientes c ON c.id = v.cliente_id
+            INNER JOIN produtos p ON p.id = v.produto_id
+            WHERE v.empresa_id = %s
+            ORDER BY v.id DESC
+            """,
+            (empresa_id,)
         )
 
-        if valor_unitario < 0:
-            return resposta_erro("Valor unitário inválido.")
+        for item in lista:
+            item["valor"] = float(item["valor"])
 
-        total = quantidade * valor_unitario
+        return jsonify(lista)
 
-        conn.execute("""
-            INSERT INTO pedidos (
-                empresa_id, cliente_id, produto_id, produto,
-                quantidade, valor_unitario, total, status
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'concluido')
-        """, (
-            eid,
-            cliente_id,
-            produto["id"],
-            produto["nome"],
-            quantidade,
-            valor_unitario,
-            total
-        ))
+    dados = obter_dados_json()
 
-        conn.execute("""
-            UPDATE produtos
-            SET quantidade = quantidade - ?
-            WHERE id = ? AND empresa_id = ?
-        """, (quantidade, produto["id"], eid))
+    cliente_nome = str(dados.get("cliente", "")).strip()
+    produto_nome = str(dados.get("produto", "")).strip()
+    status = str(dados.get("status", "pendente")).lower()
 
-    return jsonify({
-        "sucesso": True,
-        "mensagem": "Venda registrada.",
-        "total": total
-    }), 201
+    status_validos = [
+        "pendente",
+        "andamento",
+        "concluido",
+        "cancelado"
+    ]
+
+    if status not in status_validos:
+        return resposta_erro("Status de venda inválido.")
+
+    try:
+
+        quantidade = int(dados.get("quantidade", 0))
+
+        if quantidade <= 0:
+            return resposta_erro("Quantidade deve ser maior que zero.")
+
+        conexao = conectar()
+
+        try:
+
+            with conexao:
+                with conexao.cursor() as cursor:
+
+                    cursor.execute(
+                        """
+                        SELECT id
+                        FROM clientes
+                        WHERE empresa_id = %s
+                        AND nome = %s
+                        LIMIT 1
+                        """,
+                        (empresa_id, cliente_nome)
+                    )
+
+                    cliente = cursor.fetchone()
+
+                    if not cliente:
+                        raise ValueError("Cliente não encontrado.")
+
+                    cursor.execute(
+                        """
+                        SELECT id, preco, estoque
+                        FROM produtos
+                        WHERE empresa_id = %s
+                        AND nome = %s
+                        FOR UPDATE
+                        """,
+                        (empresa_id, produto_nome)
+                    )
+
+                    produto = cursor.fetchone()
+
+                    if not produto:
+                        raise ValueError("Produto não encontrado.")
+
+                    if produto["estoque"] < quantidade:
+                        raise ValueError(
+                            "Estoque insuficiente para esta venda."
+                        )
+
+                    valor = Decimal(str(produto["preco"])) * quantidade
+
+                    cursor.execute(
+                        """
+                        INSERT INTO pedidos
+                        (
+                            empresa_id,
+                            cliente_id,
+                            produto_id,
+                            quantidade,
+                            valor,
+                            status,
+                            data
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, CURRENT_DATE)
+                        RETURNING id
+                        """,
+                        (
+                            empresa_id,
+                            cliente["id"],
+                            produto["id"],
+                            quantidade,
+                            valor,
+                            status
+                        )
+                    )
+
+                    pedido = cursor.fetchone()
+
+                    if status != "cancelado":
+
+                        cursor.execute(
+                            """
+                            UPDATE produtos
+                            SET estoque = estoque - %s
+                            WHERE id = %s
+                            AND empresa_id = %s
+                            """,
+                            (
+                                quantidade,
+                                produto["id"],
+                                empresa_id
+                            )
+                        )
+
+            return jsonify({
+                "sucesso": True,
+                "id": pedido["id"],
+                "valor": float(valor)
+            }), 201
+
+        finally:
+            conexao.close()
+
+    except ValueError as erro:
+        return resposta_erro(str(erro))
+
+    except Exception:
+        app.logger.exception("Erro ao registrar venda.")
+        return resposta_erro("Não foi possível registrar a venda.", 500)
 
 
 @app.route("/api/pedidos/<int:id>", methods=["DELETE"])
-@exigir_login()
-def api_pedido_individual(id):
+@usuario_logado
+def api_excluir_pedido(id):
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
-    with conectar_banco() as conn:
+    conexao = conectar()
 
-        pedido = conn.execute("""
-            SELECT *
-            FROM pedidos
-            WHERE id = ? AND empresa_id = ?
-        """, (id, eid)).fetchone()
+    try:
 
-        if not pedido:
-            return resposta_erro("Pedido não encontrado.", 404)
+        with conexao:
+            with conexao.cursor() as cursor:
 
-        if pedido["produto_id"]:
-            conn.execute("""
-                UPDATE produtos
-                SET quantidade = quantidade + ?
-                WHERE id = ? AND empresa_id = ?
-            """, (
-                pedido["quantidade"],
-                pedido["produto_id"],
-                eid
-            ))
+                cursor.execute(
+                    """
+                    SELECT id, produto_id, quantidade, status
+                    FROM pedidos
+                    WHERE id = %s AND empresa_id = %s
+                    FOR UPDATE
+                    """,
+                    (id, empresa_id)
+                )
 
-        conn.execute("""
-            DELETE FROM pedidos
-            WHERE id = ? AND empresa_id = ?
-        """, (id, eid))
+                pedido = cursor.fetchone()
 
-    return jsonify({
-        "sucesso": True,
-        "mensagem": "Pedido removido e estoque restaurado."
-    })
+                if not pedido:
+                    return resposta_erro("Venda não encontrada.", 404)
+
+                if pedido["status"] != "cancelado":
+
+                    cursor.execute(
+                        """
+                        UPDATE produtos
+                        SET estoque = estoque + %s
+                        WHERE id = %s AND empresa_id = %s
+                        """,
+                        (
+                            pedido["quantidade"],
+                            pedido["produto_id"],
+                            empresa_id
+                        )
+                    )
+
+                cursor.execute(
+                    """
+                    DELETE FROM pedidos
+                    WHERE id = %s AND empresa_id = %s
+                    """,
+                    (id, empresa_id)
+                )
+
+        return jsonify({"sucesso": True})
+
+    except Exception:
+        app.logger.exception("Erro ao excluir venda.")
+        return resposta_erro("Erro ao excluir venda.", 500)
+
+    finally:
+        conexao.close()
 
 
 # ============================================================
-# DESPESAS
+# DESPESAS E FINANCEIRO
 # ============================================================
 
 @app.route("/api/despesas", methods=["GET", "POST"])
-@exigir_login()
+@usuario_logado
 def api_despesas():
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
     if request.method == "GET":
-        with conectar_banco() as conn:
-            registros = conn.execute("""
-                SELECT *
-                FROM despesas
-                WHERE empresa_id = ?
-                ORDER BY id DESC
-            """, (eid,)).fetchall()
 
-        return jsonify([dict(d) for d in registros])
+        lista = consultar(
+            """
+            SELECT id, descricao, categoria, valor, data
+            FROM despesas
+            WHERE empresa_id = %s
+            ORDER BY data DESC, id DESC
+            """,
+            (empresa_id,)
+        )
 
-    dados = obter_json()
+        for item in lista:
+            item["valor"] = float(item["valor"])
+
+        return jsonify(lista)
+
+    dados = obter_dados_json()
+
     descricao = str(dados.get("descricao", "")).strip()
-    valor = valor_decimal(dados.get("valor"))
+    categoria = str(dados.get("categoria", "Geral")).strip()
 
     if not descricao:
         return resposta_erro("Informe a descrição da despesa.")
 
-    if valor <= 0:
-        return resposta_erro("Informe um valor maior que zero.")
+    try:
 
-    data = dados.get("data") or datetime.now().strftime("%Y-%m-%d")
+        valor = obter_valor_decimal(dados.get("valor"), "valor")
+        data_despesa = dados.get("data") or date.today().isoformat()
 
-    with conectar_banco() as conn:
-        cursor = conn.execute("""
-            INSERT INTO despesas (
-                empresa_id, descricao, categoria, valor, data
+        executar(
+            """
+            INSERT INTO despesas
+                (empresa_id, descricao, categoria, valor, data)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (
+                empresa_id,
+                descricao,
+                categoria or "Geral",
+                valor,
+                data_despesa
             )
-            VALUES (?, ?, ?, ?, ?)
-        """, (
-            eid,
-            descricao,
-            dados.get("categoria"),
-            valor,
-            data
-        ))
+        )
 
-        novo_id = cursor.lastrowid
+        return jsonify({"sucesso": True}), 201
 
-    return jsonify({
-        "sucesso": True,
-        "id": novo_id,
-        "mensagem": "Despesa registrada."
-    }), 201
+    except (ValueError, InvalidOperation) as erro:
+        return resposta_erro(str(erro))
+
+    except Exception:
+        app.logger.exception("Erro ao registrar despesa.")
+        return resposta_erro("Não foi possível registrar a despesa.", 500)
 
 
 @app.route("/api/despesas/<int:id>", methods=["PUT", "DELETE"])
-@exigir_login()
+@usuario_logado
 def api_despesa_individual(id):
 
-    eid = empresa_id()
+    empresa_id = obter_empresa()
 
-    with conectar_banco() as conn:
+    despesa = consultar(
+        """
+        SELECT id
+        FROM despesas
+        WHERE id = %s AND empresa_id = %s
+        """,
+        (id, empresa_id),
+        um=True
+    )
 
-        despesa = conn.execute("""
-            SELECT *
-            FROM despesas
-            WHERE id = ? AND empresa_id = ?
-        """, (id, eid)).fetchone()
+    if not despesa:
+        return resposta_erro("Despesa não encontrada.", 404)
 
-        if not despesa:
-            return resposta_erro("Despesa não encontrada.", 404)
+    if request.method == "DELETE":
 
-        if request.method == "DELETE":
-            conn.execute("""
-                DELETE FROM despesas
-                WHERE id = ? AND empresa_id = ?
-            """, (id, eid))
-
-            return jsonify({
-                "sucesso": True,
-                "mensagem": "Despesa removida."
-            })
-
-        dados = obter_json()
-
-        descricao = str(
-            dados.get("descricao", despesa["descricao"])
-        ).strip()
-
-        valor = valor_decimal(
-            dados.get("valor"),
-            despesa["valor"]
+        executar(
+            """
+            DELETE FROM despesas
+            WHERE id = %s AND empresa_id = %s
+            """,
+            (id, empresa_id)
         )
 
-        if not descricao or valor <= 0:
-            return resposta_erro("Descrição ou valor inválido.")
+        return jsonify({"sucesso": True})
 
-        conn.execute("""
+    dados = obter_dados_json()
+
+    descricao = str(dados.get("descricao", "")).strip()
+
+    if not descricao:
+        return resposta_erro("Informe a descrição.")
+
+    try:
+
+        valor = obter_valor_decimal(dados.get("valor"), "valor")
+
+        executar(
+            """
             UPDATE despesas
-            SET descricao = ?,
-                categoria = ?,
-                valor = ?,
-                data = ?
-            WHERE id = ? AND empresa_id = ?
-        """, (
-            descricao,
-            dados.get("categoria", despesa["categoria"]),
-            valor,
-            dados.get("data", despesa["data"]),
-            id,
-            eid
-        ))
-
-    return jsonify({
-        "sucesso": True,
-        "mensagem": "Despesa atualizada."
-    })
-
-
-# ============================================================
-# PROFESSOR IA / HISTÓRICO DE CONVERSAS
-# ============================================================
-
-@app.route("/api/conversas", methods=["GET", "POST"])
-@exigir_login()
-def api_conversas():
-
-    eid = empresa_id()
-    uid = session.get("usuario_id")
-
-    if request.method == "GET":
-        with conectar_banco() as conn:
-            registros = conn.execute("""
-                SELECT *
-                FROM conversas
-                WHERE empresa_id = ?
-                  AND usuario_id = ?
-                ORDER BY id DESC
-            """, (eid, uid)).fetchall()
-
-        return jsonify([dict(c) for c in registros])
-
-    dados = obter_json()
-    pergunta = str(dados.get("pergunta", "")).strip()
-    resposta = str(dados.get("resposta", "")).strip()
-
-    if not pergunta:
-        return resposta_erro("Informe sua pergunta.")
-
-    with conectar_banco() as conn:
-        cursor = conn.execute("""
-            INSERT INTO conversas (
-                empresa_id, usuario_id, pergunta, resposta
+            SET descricao = %s,
+                categoria = %s,
+                valor = %s,
+                data = %s
+            WHERE id = %s AND empresa_id = %s
+            """,
+            (
+                descricao,
+                dados.get("categoria", "Geral"),
+                valor,
+                dados.get("data"),
+                id,
+                empresa_id
             )
-            VALUES (?, ?, ?, ?)
-        """, (eid, uid, pergunta, resposta))
+        )
 
-        novo_id = cursor.lastrowid
+        return jsonify({"sucesso": True})
 
-    return jsonify({
-        "sucesso": True,
-        "id": novo_id,
-        "mensagem": "Conversa salva."
-    }), 201
+    except (ValueError, InvalidOperation) as erro:
+        return resposta_erro(str(erro))
+
+    except Exception:
+        app.logger.exception("Erro ao atualizar despesa.")
+        return resposta_erro("Erro ao atualizar despesa.", 500)
 
 
 # ============================================================
-# TRATAMENTO DE ERROS
+# VERIFICAÇÃO DE CONEXÃO
 # ============================================================
 
-@app.errorhandler(404)
-def pagina_nao_encontrada(error):
+@app.route("/health")
+def health():
 
-    if request.path.startswith("/api/"):
-        return resposta_erro("Recurso não encontrado.", 404)
+    try:
+        resultado = consultar(
+            "SELECT NOW() AS horario",
+            um=True
+        )
 
-    return "Página não encontrada.", 404
+        return jsonify({
+            "status": "online",
+            "database": "Supabase PostgreSQL",
+            "conexao": "estabelecida",
+            "horario": resultado["horario"].isoformat()
+        })
+
+    except Exception:
+        app.logger.exception("Falha na conexão com o banco.")
+        return jsonify({
+            "status": "erro",
+            "database": "Supabase PostgreSQL",
+            "conexao": "indisponivel"
+        }), 503
 
 
-@app.errorhandler(500)
-def erro_interno(error):
+# ============================================================
+# CRIAÇÃO DE USUÁRIO ADMINISTRADOR
+# EXECUTAR: python app.py criar-admin
+# ============================================================
 
-    logger.exception("Erro interno do servidor.")
+def criar_admin():
 
-    if request.path.startswith("/api/"):
-        return resposta_erro("Erro interno do servidor.", 500)
+    print("\nEMPREENDEJÁ | CRIAR ADMINISTRADOR\n")
 
-    return "Ocorreu um erro interno. Confira o terminal do Flask.", 500
+    nome_empresa = input("Nome da empresa: ").strip()
+    nome = input("Nome do administrador: ").strip()
+    email = input("E-mail: ").strip().lower()
+    senha = click.prompt("Senha", hide_input=True, confirmation_prompt=True)
+
+    if not nome_empresa or not nome or not email or not senha:
+        print("Todos os campos são obrigatórios.")
+        return
+
+    conexao = conectar()
+
+    try:
+
+        with conexao:
+            with conexao.cursor() as cursor:
+
+                cursor.execute(
+                    """
+                    INSERT INTO empresas (nome)
+                    VALUES (%s)
+                    RETURNING id
+                    """,
+                    (nome_empresa,)
+                )
+
+                empresa = cursor.fetchone()
+
+                cursor.execute(
+                    """
+                    INSERT INTO usuarios
+                    (
+                        empresa_id,
+                        nome,
+                        email,
+                        senha_hash,
+                        perfil
+                    )
+                    VALUES (%s, %s, %s, %s, 'admin')
+                    RETURNING id
+                    """,
+                    (
+                        empresa["id"],
+                        nome,
+                        email,
+                        generate_password_hash(senha)
+                    )
+                )
+
+                usuario = cursor.fetchone()
+
+        print("\nAdministrador criado com sucesso!")
+        print("Empresa:", empresa["id"])
+        print("Usuário:", usuario["id"])
+        print("E-mail:", email)
+
+    except psycopg2.errors.UniqueViolation:
+        print("Este e-mail já está cadastrado.")
+
+    except Exception:
+        app.logger.exception("Erro ao criar administrador.")
+        print("Não foi possível criar o administrador.")
+
+    finally:
+        conexao.close()
 
 
 # ============================================================
@@ -1075,10 +1143,12 @@ def erro_interno(error):
 
 if __name__ == "__main__":
 
-    inicializar_banco()
+    if len(sys.argv) > 1 and sys.argv[1] == "criar-admin":
+        criar_admin()
 
-    app.run(
-        host="0.0.0.0",
-        port=int(os.getenv("PORT", 5000)),
-        debug=os.getenv("FLASK_DEBUG", "1") == "1"
-    )
+    else:
+        app.run(
+            host="0.0.0.0",
+            port=int(os.getenv("PORT", 5000)),
+            debug=os.getenv("FLASK_DEBUG", "false").lower() == "true"
+        )
