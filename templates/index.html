@@ -1,0 +1,1462 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EmpreendeJá | Pixel do Saber</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --bg: #f4f7fb;
+    --white: #ffffff;
+    --dark: #101a2d;
+    --dark2: #17243b;
+    --primary: #3867f5;
+    --primary-light: #edf2ff;
+    --cyan: #19b6c9;
+    --green: #16a36a;
+    --red: #e04f5f;
+    --yellow: #e6a23c;
+    --text: #26344a;
+    --muted: #8491a5;
+    --border: #e8edf4;
+    --shadow: 0 5px 25px rgba(30,50,90,.055);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+}
+
+button, input, select, textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+    border: none;
+}
+
+.app {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* SIDEBAR */
+
+.sidebar {
+    width: 255px;
+    background: var(--dark);
+    color: white;
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    padding: 25px 17px;
+    z-index: 100;
+    transition: .3s;
+}
+
+.logo {
+    padding: 5px 10px 30px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    margin-bottom: 25px;
+}
+
+.logo h2 {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -.7px;
+}
+
+.logo h2 span {
+    color: var(--cyan);
+}
+
+.logo small {
+    display: block;
+    color: #8493ad;
+    font-size: 11px;
+    margin-top: 7px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+.nav-label {
+    color: #71819d;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    padding: 0 12px;
+    margin-bottom: 12px;
+}
+
+nav {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.nav-btn {
+    background: transparent;
+    color: #a9b5c9;
+    padding: 13px 14px;
+    border-radius: 9px;
+    text-align: left;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: .2s;
+}
+
+.nav-btn:hover {
+    background: rgba(255,255,255,.07);
+    color: white;
+}
+
+.nav-btn.active {
+    color: white;
+    background: linear-gradient(110deg,#3867f5,#2850c8);
+    box-shadow: 0 5px 15px rgba(56,103,245,.25);
+}
+
+.nav-icon {
+    width: 20px;
+    text-align: center;
+    font-size: 16px;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    border-top: 1px solid rgba(255,255,255,.08);
+    padding-top: 18px;
+}
+
+.sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg,#3867f5,#19b6c9);
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: white;
+    font-weight: 800;
+}
+
+.sidebar-user strong {
+    font-size: 12px;
+}
+
+.sidebar-user small {
+    display: block;
+    color: #8291a9;
+    font-size: 10px;
+    margin-top: 4px;
+}
+
+/* MAIN */
+
+.main {
+    margin-left: 255px;
+    width: calc(100% - 255px);
+    min-height: 100vh;
+}
+
+.topbar {
+    height: 76px;
+    background: white;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 35px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+}
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.topbar h1 {
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.topbar p {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 4px;
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.date-label {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.user-badge {
+    width: 38px;
+    height: 38px;
+    background: var(--primary-light);
+    color: var(--primary);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+}
+
+.menu-toggle {
+    display: none;
+    background: transparent;
+    font-size: 23px;
+}
+
+.content {
+    padding: 30px 35px;
+    max-width: 1600px;
+    margin: auto;
+}
+
+/* GENERAL */
+
+.page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.page-heading h2 {
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.page-heading p {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+.btn {
+    background: var(--primary);
+    color: white;
+    padding: 11px 17px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    transition: .2s;
+}
+
+.btn:hover {
+    background: #2850d5;
+    transform: translateY(-1px);
+}
+
+.btn-secondary {
+    background: #eef2f8;
+    color: #53627a;
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.btn-danger {
+    background: #fff0f1;
+    color: var(--red);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+}
+
+.btn-edit {
+    background: #edf2ff;
+    color: var(--primary);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+}
+
+.card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+}
+
+.card h3 {
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.muted {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 17px;
+    margin-bottom: 22px;
+}
+
+.stat-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.stat-card p {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.stat-card h2 {
+    font-size: 25px;
+    margin-top: 12px;
+    letter-spacing: -.8px;
+}
+
+.stat-card small {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 8px;
+}
+
+.stat-icon {
+    width: 43px;
+    height: 43px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+}
+
+.blue { background: #edf2ff; color: #3867f5; }
+.green { background: #e8f8f0; color: #16a36a; }
+.orange { background: #fff5e8; color: #e6a23c; }
+.purple { background: #f3edff; color: #8a60dc; }
+.red { background: #fff0f1; color: #e04f5f; }
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.chart-container {
+    height: 260px;
+    margin-top: 20px;
+    position: relative;
+}
+
+.table-card {
+    overflow: hidden;
+}
+
+.table-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.search-input {
+    border: 1px solid var(--border);
+    background: #fafbfd;
+    border-radius: 8px;
+    padding: 10px 13px;
+    font-size: 12px;
+    outline: none;
+    min-width: 220px;
+}
+
+.search-input:focus {
+    border-color: var(--primary);
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+th {
+    text-align: left;
+    padding: 13px 12px;
+    background: #f8fafd;
+    color: #8390a4;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+}
+
+td {
+    padding: 14px 12px;
+    border-bottom: 1px solid #eff2f6;
+    font-size: 12px;
+}
+
+tbody tr:hover {
+    background: #fafcff;
+}
+
+.empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 30px;
+}
+
+.status {
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    background: #e8f8f0;
+    color: var(--green);
+}
+
+.actions {
+    display: flex;
+    gap: 6px;
+}
+
+/* MODAL */
+
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(9,18,35,.58);
+    display: grid;
+    place-items: center;
+    z-index: 300;
+    padding: 15px;
+    backdrop-filter: blur(4px);
+}
+
+.modal.hidden, .chat.hidden {
+    display: none;
+}
+
+.modal-box {
+    background: white;
+    border-radius: 15px;
+    width: 100%;
+    max-width: 490px;
+    padding: 25px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 70px rgba(0,0,0,.2);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 22px;
+}
+
+.modal-header h3 {
+    font-size: 17px;
+}
+
+.close-btn {
+    background: #f1f3f7;
+    border-radius: 7px;
+    width: 30px;
+    height: 30px;
+    font-size: 17px;
+    color: #66738a;
+}
+
+.form-group {
+    margin-bottom: 15px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 7px;
+}
+
+.form-group input, .form-group select, .form-group textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    outline: none;
+    font-size: 12px;
+    background: #fbfcfe;
+}
+
+.form-group input:focus, .form-group select:focus {
+    border-color: var(--primary);
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+/* CHAT */
+
+.chat {
+    position: fixed;
+    right: 25px;
+    bottom: 25px;
+    width: 365px;
+    height: 510px;
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 15px 60px rgba(0,0,0,.2);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.chat-header {
+    background: var(--dark);
+    color: white;
+    padding: 17px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.chat-header button {
+    color: white;
+    background: transparent;
+    font-size: 18px;
+}
+
+.chat-description {
+    padding: 12px 15px;
+    background: #f6f8fc;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.chat-messages {
+    flex: 1;
+    padding: 15px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.msg {
+    max-width: 88%;
+    padding: 11px 13px;
+    border-radius: 11px;
+    font-size: 11px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.msg.user {
+    background: var(--primary);
+    color: white;
+    align-self: flex-end;
+    border-bottom-right-radius: 3px;
+}
+
+.msg.prof {
+    background: #f0f3f8;
+    color: var(--text);
+    align-self: flex-start;
+    border-bottom-left-radius: 3px;
+}
+
+.chat-input {
+    display: flex;
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    gap: 8px;
+}
+
+.chat-input input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px;
+    outline: none;
+    font-size: 11px;
+}
+
+.chat-input button {
+    background: var(--primary);
+    color: white;
+    border-radius: 8px;
+    padding: 0 13px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.chat-float {
+    position: fixed;
+    right: 25px;
+    bottom: 25px;
+    width: 53px;
+    height: 53px;
+    border-radius: 50%;
+    background: linear-gradient(135deg,#3867f5,#19b6c9);
+    color: white;
+    font-size: 22px;
+    box-shadow: 0 8px 25px rgba(56,103,245,.35);
+    z-index: 150;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.toast {
+    position: fixed;
+    right: 25px;
+    top: 90px;
+    background: #17243b;
+    color: white;
+    padding: 14px 19px;
+    border-radius: 9px;
+    font-size: 12px;
+    z-index: 500;
+    box-shadow: var(--shadow);
+}
+
+@media(max-width:1100px) {
+    .grid { grid-template-columns: repeat(2,1fr); }
+    .dashboard-grid { grid-template-columns: 1fr; }
+}
+
+@media(max-width:760px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .main { margin-left: 0; width: 100%; }
+    .menu-toggle { display: block; }
+    .topbar { padding: 0 17px; }
+    .content { padding: 22px 15px; }
+    .date-label { display: none; }
+    .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-card { padding: 15px; }
+    .stat-card h2 { font-size: 19px; }
+    .stat-icon { width: 34px; height: 34px; font-size: 15px; }
+    .chat { width: calc(100% - 25px); right: 12px; bottom: 12px; height: 75vh; }
+}
+
+@media(max-width:400px) {
+    .grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<aside class="sidebar" id="sidebar">
+    <div class="logo">
+        <h2>🚀 Empreende<span>Já</span></h2>
+        <small>Pixel do Saber</small>
+    </div>
+
+    <div class="nav-label">MENU PRINCIPAL</div>
+
+    <nav>
+        <button class="nav-btn active" data-page="dashboard"><span class="nav-icon">▦</span> Dashboard</button>
+        <button class="nav-btn" data-page="clientes"><span class="nav-icon">♙</span> Clientes</button>
+        <button class="nav-btn" data-page="produtos"><span class="nav-icon">▣</span> Produtos</button>
+        <button class="nav-btn" data-page="pedidos"><span class="nav-icon">▤</span> Pedidos</button>
+        <button class="nav-btn" data-page="financeiro"><span class="nav-icon">◈</span> Financeiro</button>
+        <button class="nav-btn" data-page="professor"><span class="nav-icon">✧</span> Professor IA</button>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <div class="sidebar-user">
+            <div class="avatar">PS</div>
+            <div>
+                <strong>Pixel do Saber</strong>
+                <small>Administrador</small>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<main class="main">
+
+<header class="topbar">
+    <div class="topbar-left">
+        <button class="menu-toggle" id="menu-toggle">☰</button>
+        <div>
+            <h1 id="page-title">Dashboard</h1>
+            <p>Visão geral da sua empresa</p>
+        </div>
+    </div>
+
+    <div class="topbar-right">
+        <span class="date-label" id="current-date"></span>
+        <div class="user-badge">PS</div>
+    </div>
+</header>
+
+<section class="content" id="content"></section>
+
+</main>
+</div>
+
+<!-- MODAL -->
+<div class="modal hidden" id="modal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 id="modal-title">Novo cadastro</h3>
+            <button class="close-btn" id="close-modal" type="button">×</button>
+        </div>
+        <form id="modal-form">
+            <div id="modal-fields"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" id="cancel-modal">Cancelar</button>
+                <button type="submit" class="btn">Salvar registro</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- CHAT -->
+<div class="chat hidden" id="chat-professor">
+    <div class="chat-header">
+        <span>✧ Professor IA — EmpreendeJá</span>
+        <button id="close-chat" type="button">×</button>
+    </div>
+    <div class="chat-description">Assistente de gestão da Pixel do Saber</div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <form class="chat-input" id="chat-form">
+        <input type="text" id="chat-input" placeholder="Digite sua pergunta..." autocomplete="off">
+        <button type="submit" id="send-chat">Enviar</button>
+    </form>
+</div>
+
+<button class="chat-float" id="chat-float" title="Abrir Professor IA">✧</button>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+/* =====================================
+   BANCO DEMONSTRATIVO LOCAL
+===================================== */
+
+const STORAGE_KEY = 'profDB';
+
+let DB = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+    clientes: [],
+    produtos: [],
+    pedidos: [],
+    conversas: [],
+    despesas: []
+};
+
+function salvarDB() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+}
+
+function moeda(valor) {
+    return Number(valor || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+    });
+}
+
+function escapar(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, caractere => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    })[caractere]);
+}
+
+function mostrarToast(texto) {
+    const toast = document.getElementById('toast');
+    toast.textContent = texto;
+    toast.classList.remove('hidden');
+    setTimeout(() => toast.classList.add('hidden'), 2500);
+}
+
+/* =====================================
+   NAVEGAÇÃO
+===================================== */
+
+let paginaAtual = 'dashboard';
+
+const titulos = {
+    dashboard: 'Dashboard',
+    clientes: 'Clientes',
+    produtos: 'Produtos',
+    pedidos: 'Pedidos',
+    financeiro: 'Financeiro',
+    professor: 'Professor IA'
+};
+
+document.querySelectorAll('.nav-btn').forEach(botao => {
+    botao.addEventListener('click', () => {
+        abrirPagina(botao.dataset.page);
+        document.getElementById('sidebar').classList.remove('open');
+    });
+});
+
+function abrirPagina(pagina) {
+    paginaAtual = pagina;
+
+    document.querySelectorAll('.nav-btn').forEach(botao => {
+        botao.classList.toggle('active', botao.dataset.page === pagina);
+    });
+
+    document.getElementById('page-title').textContent = titulos[pagina];
+    renderizarPagina();
+}
+
+function renderizarPagina() {
+    const content = document.getElementById('content');
+
+    const renderizadores = {
+        dashboard: renderDashboard,
+        clientes: renderClientes,
+        produtos: renderProdutos,
+        pedidos: renderPedidos,
+        financeiro: renderFinanceiro,
+        professor: renderProfessor
+    };
+
+    content.innerHTML = (renderizadores[paginaAtual] || renderDashboard)();
+    if (paginaAtual === 'dashboard') renderizarGrafico();
+}
+
+/* =====================================
+   DASHBOARD
+===================================== */
+
+function renderDashboard() {
+    const receita = DB.pedidos.reduce((s, p) => s + Number(p.valor || 0), 0);
+    const custos = DB.produtos.reduce((s, p) => s + Number(p.custo || 0) * Number(p.quantidade || 0), 0);
+    const despesas = (DB.despesas || []).reduce((s, d) => s + Number(d.valor || 0), 0);
+    const lucro = receita - despesas;
+
+    return `
+    <div class="page-heading">
+        <div>
+            <h2>Visão geral</h2>
+            <p>Acompanhe os principais indicadores da sua empresa.</p>
+        </div>
+        <button class="btn" onclick="abrirPagina('pedidos')">+ Novo pedido</button>
+    </div>
+
+    <div class="grid">
+        <div class="card stat-card">
+            <div><p>Faturamento registrado</p><h2>${moeda(receita)}</h2><small>Pedidos cadastrados</small></div>
+            <div class="stat-icon blue">↗</div>
+        </div>
+        <div class="card stat-card">
+            <div><p>Lucro estimado</p><h2>${moeda(lucro)}</h2><small>Receitas menos despesas</small></div>
+            <div class="stat-icon green">◈</div>
+        </div>
+        <div class="card stat-card">
+            <div><p>Clientes cadastrados</p><h2>${DB.clientes.length}</h2><small>Base de clientes</small></div>
+            <div class="stat-icon purple">♙</div>
+        </div>
+        <div class="card stat-card">
+            <div><p>Produtos cadastrados</p><h2>${DB.produtos.length}</h2><small>Itens no catálogo</small></div>
+            <div class="stat-icon orange">▣</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="card">
+            <h3>Desempenho financeiro</h3>
+            <p class="muted">Receitas e despesas registradas</p>
+            <div class="chart-container"><canvas id="finance-chart"></canvas></div>
+        </div>
+        <div class="card">
+            <h3>Resumo operacional</h3>
+            <p class="muted">Indicadores de movimentação</p>
+            <div style="margin-top:25px">
+                ${linhaResumo('Total de pedidos', DB.pedidos.length)}
+                ${linhaResumo('Clientes ativos', DB.clientes.length)}
+                ${linhaResumo('Produtos cadastrados', DB.produtos.length)}
+                ${linhaResumo('Despesas lançadas', (DB.despesas || []).length)}
+            </div>
+            <button class="btn" style="margin-top:20px;width:100%" onclick="openChat()">Conversar com Professor IA</button>
+        </div>
+    </div>
+
+    <div class="card table-card">
+        <div class="table-toolbar">
+            <div><h3>Pedidos recentes</h3><p class="muted">Últimas movimentações</p></div>
+            <button class="btn-secondary" onclick="abrirPagina('pedidos')">Ver todos</button>
+        </div>
+        ${tabelaPedidos(DB.pedidos.slice(-5).reverse())}
+    </div>`;
+}
+
+function linhaResumo(nome, valor) {
+    return `<div style="display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border)">
+        <span class="muted">${nome}</span><strong style="font-size:12px">${valor}</strong>
+    </div>`;
+}
+
+let financeChart = null;
+
+function renderizarGrafico() {
+    const canvas = document.getElementById('finance-chart');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    const receitas = DB.pedidos.reduce((s, p) => s + Number(p.valor || 0), 0);
+    const despesas = (DB.despesas || []).reduce((s, d) => s + Number(d.valor || 0), 0);
+
+    if (financeChart) financeChart.destroy();
+
+    financeChart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+            labels: ['Receitas', 'Despesas'],
+            datasets: [{
+                label: 'Valor em reais',
+                data: [receitas, despesas],
+                backgroundColor: ['#3867f5', '#e6a23c'],
+                borderRadius: 7,
+                barThickness: 55
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { callback: v => 'R$ ' + v } }
+            }
+        }
+    });
+}
+
+/* =====================================
+   CLIENTES
+===================================== */
+
+function renderClientes() {
+    return `
+    <div class="page-heading">
+        <div><h2>Gestão de clientes</h2><p>Organize sua carteira de clientes.</p></div>
+        <button class="btn" onclick="abrirModal('clientes')">+ Novo cliente</button>
+    </div>
+    <div class="card table-card">
+        <div class="table-toolbar">
+            <h3>Clientes cadastrados</h3>
+            <input class="search-input" placeholder="Buscar cliente..." oninput="filtrarTabela(this.value)">
+        </div>
+        <div id="tabela-dinamica">${tabelaClientes(DB.clientes)}</div>
+    </div>`;
+}
+
+function tabelaClientes(lista) {
+    if (!lista.length) return '<div class="empty">Nenhum cliente cadastrado.</div>';
+
+    return `<div class="table-wrap"><table>
+    <thead><tr><th>Nome</th><th>Telefone</th><th>Cidade</th><th>E-mail</th><th>Ações</th></tr></thead>
+    <tbody>${lista.map(c => `
+        <tr>
+            <td><strong>${escapar(c.nome)}</strong></td>
+            <td>${escapar(c.telefone)}</td>
+            <td>${escapar(c.cidade)}</td>
+            <td>${escapar(c.email)}</td>
+            <td><div class="actions">
+                <button class="btn-edit" onclick="editarRegistro('clientes',${c.id})">Editar</button>
+                <button class="btn-danger" onclick="excluirRegistro('clientes',${c.id})">Excluir</button>
+            </div></td>
+        </tr>`).join('')}</tbody></table></div>`;
+}
+
+/* =====================================
+   PRODUTOS
+===================================== */
+
+function renderProdutos() {
+    return `
+    <div class="page-heading">
+        <div><h2>Produtos e serviços</h2><p>Controle seus custos, preços e margens.</p></div>
+        <button class="btn" onclick="abrirModal('produtos')">+ Novo produto</button>
+    </div>
+    <div class="card table-card">
+        <div class="table-toolbar">
+            <h3>Catálogo de produtos</h3>
+            <input class="search-input" placeholder="Buscar produto..." oninput="filtrarTabela(this.value)">
+        </div>
+        <div id="tabela-dinamica">${tabelaProdutos(DB.produtos)}</div>
+    </div>`;
+}
+
+function tabelaProdutos(lista) {
+    if (!lista.length) return '<div class="empty">Nenhum produto cadastrado.</div>';
+
+    return `<div class="table-wrap"><table>
+    <thead><tr><th>Produto</th><th>Custo</th><th>Preço de venda</th><th>Margem</th><th>Estoque</th><th>Ações</th></tr></thead>
+    <tbody>${lista.map(p => {
+        const margem = Number(p.preco) > 0
+            ? ((Number(p.preco) - Number(p.custo)) / Number(p.preco) * 100).toFixed(1)
+            : 0;
+        return `<tr>
+            <td><strong>${escapar(p.nome)}</strong></td>
+            <td>${moeda(p.custo)}</td>
+            <td>${moeda(p.preco)}</td>
+            <td><span class="status">${margem}%</span></td>
+            <td>${escapar(p.quantidade)}</td>
+            <td><div class="actions">
+                <button class="btn-edit" onclick="editarRegistro('produtos',${p.id})">Editar</button>
+                <button class="btn-danger" onclick="excluirRegistro('produtos',${p.id})">Excluir</button>
+            </div></td>
+        </tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+
+/* =====================================
+   PEDIDOS
+===================================== */
+
+function renderPedidos() {
+    return `
+    <div class="page-heading">
+        <div><h2>Pedidos e vendas</h2><p>Acompanhe as vendas registradas.</p></div>
+        <button class="btn" onclick="abrirModal('pedidos')">+ Novo pedido</button>
+    </div>
+    <div class="card table-card">
+        <div class="table-toolbar">
+            <h3>Histórico de pedidos</h3>
+            <input class="search-input" placeholder="Buscar pedido..." oninput="filtrarTabela(this.value)">
+        </div>
+        <div id="tabela-dinamica">${tabelaPedidos(DB.pedidos)}</div>
+    </div>`;
+}
+
+function tabelaPedidos(lista) {
+    if (!lista.length) return '<div class="empty">Nenhum pedido registrado.</div>';
+
+    return `<div class="table-wrap"><table>
+    <thead><tr><th>Cliente</th><th>Produto</th><th>Quantidade</th><th>Valor</th><th>Data</th><th>Ações</th></tr></thead>
+    <tbody>${lista.map(p => `
+        <tr>
+            <td>${escapar(p.cliente)}</td>
+            <td>${escapar(p.produto)}</td>
+            <td>${escapar(p.quantidade)}</td>
+            <td><strong>${moeda(p.valor)}</strong></td>
+            <td>${escapar(p.data)}</td>
+            <td><div class="actions">
+                <button class="btn-edit" onclick="editarRegistro('pedidos',${p.id})">Editar</button>
+                <button class="btn-danger" onclick="excluirRegistro('pedidos',${p.id})">Excluir</button>
+            </div></td>
+        </tr>`).join('')}</tbody></table></div>`;
+}
+
+/* =====================================
+   FINANCEIRO
+===================================== */
+
+function renderFinanceiro() {
+    const receita = DB.pedidos.reduce((s, p) => s + Number(p.valor || 0), 0);
+    const despesas = (DB.despesas || []).reduce((s, d) => s + Number(d.valor || 0), 0);
+
+    return `
+    <div class="page-heading">
+        <div><h2>Controle financeiro</h2><p>Acompanhe receitas, despesas e resultado.</p></div>
+        <button class="btn" onclick="abrirModal('despesas')">+ Lançar despesa</button>
+    </div>
+
+    <div class="grid">
+        <div class="card stat-card"><div><p>Receita bruta</p><h2>${moeda(receita)}</h2></div><div class="stat-icon blue">↗</div></div>
+        <div class="card stat-card"><div><p>Despesas</p><h2>${moeda(despesas)}</h2></div><div class="stat-icon orange">↘</div></div>
+        <div class="card stat-card"><div><p>Resultado</p><h2>${moeda(receita-despesas)}</h2></div><div class="stat-icon green">◈</div></div>
+        <div class="card stat-card"><div><p>Lançamentos</p><h2>${(DB.despesas || []).length}</h2></div><div class="stat-icon purple">▤</div></div>
+    </div>
+
+    <div class="card table-card">
+        <div class="table-toolbar"><h3>Despesas registradas</h3></div>
+        ${tabelaDespesas(DB.despesas || [])}
+    </div>`;
+}
+
+function tabelaDespesas(lista) {
+    if (!lista.length) return '<div class="empty">Nenhuma despesa registrada.</div>';
+
+    return `<div class="table-wrap"><table>
+    <thead><tr><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Data</th><th>Ações</th></tr></thead>
+    <tbody>${lista.map(d => `
+        <tr>
+            <td>${escapar(d.descricao)}</td>
+            <td>${escapar(d.categoria)}</td>
+            <td>${moeda(d.valor)}</td>
+            <td>${escapar(d.data)}</td>
+            <td><button class="btn-danger" onclick="excluirRegistro('despesas',${d.id})">Excluir</button></td>
+        </tr>`).join('')}</tbody></table></div>`;
+}
+
+/* =====================================
+   PROFESSOR IA
+===================================== */
+
+function renderProfessor() {
+    return `
+    <div class="page-heading">
+        <div><h2>Professor IA</h2><p>Assistente de apoio à gestão empresarial.</p></div>
+        <button class="btn" onclick="openChat()">Iniciar conversa</button>
+    </div>
+    <div class="card">
+        <div style="display:flex;gap:15px;align-items:center">
+            <div class="stat-icon purple" style="width:55px;height:55px;font-size:25px">✧</div>
+            <div><h3>Professor Empreende</h3><p class="muted" style="margin-top:5px">Seu assistente de gestão empresarial.</p></div>
+        </div>
+        <p style="font-size:12px;line-height:1.8;margin-top:22px;color:#68768b">
+            Tire dúvidas sobre precificação, finanças, vendas, estoque e organização.
+            O assistente demonstrativo pode utilizar o histórico salvo neste navegador.
+        </p>
+        <button class="btn" style="margin-top:20px" onclick="openChat()">Conversar agora</button>
+    </div>
+    <div class="card" style="margin-top:20px">
+        <h3>Histórico de conversas</h3>
+        <p class="muted" style="margin:7px 0 15px">Conversas registradas neste navegador.</p>
+        ${DB.conversas.length
+            ? DB.conversas.slice(-8).reverse().map(c => `<div style="padding:12px 0;border-bottom:1px solid var(--border);font-size:11px"><strong>Você:</strong> ${escapar(c.p)}<p style="margin-top:7px;color:var(--muted)"><strong>Professor:</strong> ${escapar(c.r)}</p></div>`).join('')
+            : '<div class="empty">Nenhuma conversa registrada.</div>'}
+    </div>`;
+}
+
+function openChat() {
+    document.getElementById('chat-professor').classList.remove('hidden');
+    document.getElementById('chat-float').classList.add('hidden');
+
+    if (!document.getElementById('chat-messages').children.length) {
+        addMsg('prof', 'Olá! Sou o Professor Empreende. Posso ajudar com gestão, finanças, vendas, estoque e precificação. Qual é sua dúvida?');
+    }
+
+    document.getElementById('chat-input').focus();
+}
+
+function fecharChat() {
+    document.getElementById('chat-professor').classList.add('hidden');
+    document.getElementById('chat-float').classList.remove('hidden');
+}
+
+document.getElementById('chat-float').onclick = openChat;
+document.getElementById('close-chat').onclick = fecharChat;
+
+document.getElementById('chat-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    enviarMsg();
+});
+
+function addMsg(tipo, texto) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + tipo;
+    div.textContent = texto;
+    const mensagens = document.getElementById('chat-messages');
+    mensagens.appendChild(div);
+    mensagens.scrollTop = mensagens.scrollHeight;
+}
+
+async function enviarMsg() {
+    const input = document.getElementById('chat-input');
+    const pergunta = input.value.trim();
+
+    if (!pergunta) return;
+
+    addMsg('user', pergunta);
+    input.value = '';
+
+    const contexto = DB.conversas.slice(-4)
+        .map(c => `Aluno: ${c.p}\nProfessor: ${c.r}`)
+        .join('\n');
+
+    const resposta = gerarRespostaFake(pergunta, contexto);
+
+    DB.conversas.push({ p: pergunta, r: resposta, data: new Date().toISOString() });
+    salvarDB();
+
+    setTimeout(() => {
+        addMsg('prof', resposta);
+        if (paginaAtual === 'professor') renderizarPagina();
+    }, 400);
+}
+
+function gerarRespostaFake(pergunta, contexto) {
+    const p = pergunta.toLowerCase();
+    const receita = DB.pedidos.reduce((s, x) => s + Number(x.valor || 0), 0);
+    const despesas = (DB.despesas || []).reduce((s, x) => s + Number(x.valor || 0), 0);
+
+    if (p.includes('preço') || p.includes('precificar')) {
+        if (!DB.produtos.length) {
+            return 'Para calcular um preço de venda, primeiro cadastre um produto com seu custo na aba Produtos. Depois podemos analisar a margem e o preço ideal.';
+        }
+        return 'Você possui ' + DB.produtos.length + ' produto(s) cadastrado(s). Consulte a aba Produtos para verificar custo, preço de venda e margem. A margem demonstrada é calculada sobre o preço de venda.';
+    }
+
+    if (p.includes('lucro') || p.includes('finance')) {
+        return `Com base nos registros demonstrativos deste navegador:\n\nReceitas: ${moeda(receita)}\nDespesas: ${moeda(despesas)}\nResultado: ${moeda(receita-despesas)}\n\nEsses valores representam apenas os lançamentos cadastrados e não substituem uma análise contábil completa.`;
+    }
+
+    if (p.includes('cliente')) {
+        return `Atualmente existem ${DB.clientes.length} cliente(s) cadastrado(s). Mantenha telefone, cidade e e-mail atualizados para organizar seu relacionamento comercial.`;
+    }
+
+    if (p.includes('estoque') || p.includes('produto')) {
+        return `Você possui ${DB.produtos.length} produto(s) cadastrado(s). Para controlar o estoque, mantenha as quantidades atualizadas sempre que houver entradas e saídas.`;
+    }
+
+    if (contexto) {
+        return 'Podemos continuar nossa conversa. Com base nos dados demonstrativos cadastrados, posso ajudar a analisar clientes, produtos, pedidos e finanças. Qual ponto deseja aprofundar?';
+    }
+
+    return 'Boa pergunta! Posso ajudar com gestão empresarial, precificação, organização financeira, vendas e estoque. Para fornecer uma análise baseada nos seus números, cadastre os dados correspondentes no sistema.';
+}
+
+/* =====================================
+   CADASTRO, EDIÇÃO E EXCLUSÃO
+===================================== */
+
+let tipoAtual = '';
+let idEditando = null;
+
+const campos = {
+    clientes: [
+        { nome: 'nome', label: 'Nome completo', tipo: 'text', obrigatorio: true },
+        { nome: 'telefone', label: 'Telefone', tipo: 'text' },
+        { nome: 'cidade', label: 'Cidade', tipo: 'text' },
+        { nome: 'email', label: 'E-mail', tipo: 'email' }
+    ],
+    produtos: [
+        { nome: 'nome', label: 'Nome do produto', tipo: 'text', obrigatorio: true },
+        { nome: 'custo', label: 'Custo unitário (R$)', tipo: 'number', obrigatorio: true },
+        { nome: 'preco', label: 'Preço de venda (R$)', tipo: 'number', obrigatorio: true },
+        { nome: 'quantidade', label: 'Quantidade em estoque', tipo: 'number', obrigatorio: true }
+    ],
+    pedidos: [
+        { nome: 'cliente', label: 'Nome do cliente', tipo: 'select-clientes', obrigatorio: true },
+        { nome: 'produto', label: 'Produto', tipo: 'select-produtos', obrigatorio: true },
+        { nome: 'quantidade', label: 'Quantidade', tipo: 'number', obrigatorio: true },
+        { nome: 'valor', label: 'Valor total (R$)', tipo: 'number', obrigatorio: true },
+        { nome: 'data', label: 'Data', tipo: 'date', obrigatorio: true }
+    ],
+    despesas: [
+        { nome: 'descricao', label: 'Descrição', tipo: 'text', obrigatorio: true },
+        { nome: 'categoria', label: 'Categoria', tipo: 'text', obrigatorio: true },
+        { nome: 'valor', label: 'Valor (R$)', tipo: 'number', obrigatorio: true },
+        { nome: 'data', label: 'Data', tipo: 'date', obrigatorio: true }
+    ]
+};
+
+function abrirModal(tipo, registro = null) {
+    tipoAtual = tipo;
+    idEditando = registro ? registro.id : null;
+
+    document.getElementById('modal-title').textContent =
+        (registro ? 'Editar ' : 'Novo cadastro: ') + tipo;
+
+    const container = document.getElementById('modal-fields');
+
+    container.innerHTML = campos[tipo].map(campo => {
+        const valor = registro ? registro[campo.nome] ?? '' : '';
+
+        if (campo.tipo === 'select-clientes' || campo.tipo === 'select-produtos') {
+            const origem = campo.tipo === 'select-clientes' ? DB.clientes : DB.produtos;
+            const propriedade = campo.tipo === 'select-clientes' ? 'nome' : 'nome';
+
+            return `<div class="form-group">
+                <label>${campo.label}</label>
+                <select name="${campo.nome}" required>
+                    <option value="">Selecione</option>
+                    ${origem.map(item => `<option value="${escapar(item[propriedade])}" ${valor === item[propriedade] ? 'selected' : ''}>${escapar(item[propriedade])}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+
+        return `<div class="form-group">
+            <label>${campo.label}</label>
+            <input name="${campo.nome}" type="${campo.tipo}"
+                value="${escapar(valor)}"
+                ${campo.tipo === 'number' ? 'min="0" step="0.01"' : ''}
+                ${campo.obrigatorio ? 'required' : ''}>
+        </div>`;
+    }).join('');
+
+    document.getElementById('modal').classList.remove('hidden');
+}
+
+function fecharModal() {
+    document.getElementById('modal').classList.add('hidden');
+    document.getElementById('modal-form').reset();
+    idEditando = null;
+}
+
+document.getElementById('close-modal').onclick = fecharModal;
+document.getElementById('cancel-modal').onclick = fecharModal;
+
+document.getElementById('modal').addEventListener('click', e => {
+    if (e.target.id === 'modal') fecharModal();
+});
+
+document.getElementById('modal-form').addEventListener('submit', e => {
+    e.preventDefault();
+
+    const formulario = new FormData(e.target);
+    const registro = Object.fromEntries(formulario.entries());
+
+    for (const campo of campos[tipoAtual]) {
+        if (campo.obrigatorio && !String(registro[campo.nome] || '').trim()) {
+            mostrarToast('Preencha todos os campos obrigatórios.');
+            return;
+        }
+    }
+
+    for (const campo of campos[tipoAtual]) {
+        if (campo.tipo === 'number') {
+            const numero = Number(registro[campo.nome]);
+            if (!Number.isFinite(numero) || numero < 0) {
+                mostrarToast('Informe valores numéricos válidos.');
+                return;
+            }
+            registro[campo.nome] = numero;
+        }
+    }
+
+    if (tipoAtual === 'pedidos') {
+        const produto = DB.produtos.find(p => p.nome === registro.produto);
+        if (!produto) {
+            mostrarToast('Cadastre o produto antes de lançar o pedido.');
+            return;
+        }
+        if (Number(registro.quantidade) > Number(produto.quantidade)) {
+            mostrarToast('Quantidade maior que o estoque demonstrativo.');
+            return;
+        }
+        produto.quantidade = Number(produto.quantidade) - Number(registro.quantidade);
+    }
+
+    if (idEditando !== null) {
+        const indice = DB[tipoAtual].findIndex(item => item.id === idEditando);
+        if (indice !== -1) DB[tipoAtual][indice] = { ...DB[tipoAtual][indice], ...registro };
+    } else {
+        registro.id = Date.now();
+        DB[tipoAtual].push(registro);
+    }
+
+    salvarDB();
+    fecharModal();
+    renderizarPagina();
+    mostrarToast('Registro salvo com sucesso!');
+});
+
+function editarRegistro(tipo, id) {
+    const registro = DB[tipo].find(item => item.id === id);
+    if (registro) abrirModal(tipo, registro);
+}
+
+function excluirRegistro(tipo, id) {
+    if (!confirm('Tem certeza que deseja excluir este registro?')) return;
+
+    DB[tipo] = DB[tipo].filter(item => item.id !== id);
+    salvarDB();
+    renderizarPagina();
+    mostrarToast('Registro excluído.');
+}
+
+/* =====================================
+   BUSCA
+===================================== */
+
+function filtrarTabela(termo) {
+    const lista = DB[paginaAtual] || [];
+    const filtrados = lista.filter(item =>
+        Object.values(item).some(valor =>
+            String(valor).toLowerCase().includes(termo.toLowerCase())
+        )
+    );
+
+    const container = document.getElementById('tabela-dinamica');
+    if (!container) return;
+
+    if (paginaAtual === 'clientes') container.innerHTML = tabelaClientes(filtrados);
+    if (paginaAtual === 'produtos') container.innerHTML = tabelaProdutos(filtrados);
+    if (paginaAtual === 'pedidos') container.innerHTML = tabelaPedidos(filtrados);
+}
+
+/* =====================================
+   INICIALIZAÇÃO
+===================================== */
+
+document.getElementById('menu-toggle').onclick = () => {
+    document.getElementById('sidebar').classList.toggle('open');
+};
+
+document.getElementById('current-date').textContent =
+    new Date().toLocaleDateString('pt-BR', {
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+    });
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        fecharModal();
+        fecharChat();
+    }
+});
+
+renderizarPagina();
+</script>
+
+</body>
+</html>
