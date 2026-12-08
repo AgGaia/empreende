@@ -1,791 +1,1278 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>EmpreendeJá | Pixel do Saber</title>
-
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
-    --bg: #f4f7fb;
-    --white: #ffffff;
-    --dark: #101a2d;
-    --dark2: #17243b;
-    --primary: #3867f5;
-    --primary-light: #edf2ff;
-    --cyan: #19b6c9;
-    --green: #16a36a;
-    --red: #e04f5f;
-    --yellow: #e6a23c;
-    --text: #26344a;
-    --muted: #8491a5;
-    --border: #e8edf4;
-    --shadow: 0 5px 25px rgba(30,50,90,.055);
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --sidebar: #101a30;
+    --sidebar-light: #1c2944;
+    --primary: #635bff;
+    --primary-light: #eeedff;
+    --text: #192238;
+    --muted: #7d879b;
+    --border: #e9edf4;
+    --green: #16a675;
+    --red: #e45c67;
+    --orange: #e99a38;
+    --shadow: 0 8px 28px rgba(25, 34, 56, .055);
 }
 
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
+* { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-    font-family: 'Inter', sans-serif;
+    font-family: 'DM Sans', sans-serif;
     background: var(--bg);
     color: var(--text);
-}
-
-button, input, select, textarea {
-    font: inherit;
-}
-
-button {
-    cursor: pointer;
-    border: none;
-}
-
-.app {
-    display: flex;
     min-height: 100vh;
 }
 
-/* SIDEBAR */
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+
+.app { min-height: 100vh; }
 
 .sidebar {
-    width: 255px;
-    background: var(--dark);
-    color: white;
     position: fixed;
     inset: 0 auto 0 0;
+    width: 250px;
+    background: var(--sidebar);
+    color: white;
+    padding: 25px 17px;
     display: flex;
     flex-direction: column;
-    padding: 25px 17px;
-    z-index: 100;
-    transition: .3s;
+    z-index: 20;
+    transition: transform .25s;
 }
 
-.logo {
-    padding: 5px 10px 30px;
-    border-bottom: 1px solid rgba(255,255,255,.08);
-    margin-bottom: 25px;
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 0 10px 31px;
 }
 
-.logo h2 {
+.brand-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
     font-size: 21px;
     font-weight: 800;
-    letter-spacing: -.7px;
+    color: white;
+    background: linear-gradient(135deg, #766cff, #4c43df);
 }
 
-.logo h2 span {
-    color: var(--cyan);
-}
+.brand-name { font-family: Manrope, sans-serif; font-size: 18px; font-weight: 800; }
+.brand-sub { color: #9ca9c2; font-size: 10px; margin-top: 2px; letter-spacing: 1.2px; }
 
-.logo small {
-    display: block;
-    color: #8493ad;
-    font-size: 11px;
-    margin-top: 7px;
+.nav-label {
+    color: #7886a2;
+    font-size: 10px;
+    font-weight: 800;
     letter-spacing: 1.5px;
+    padding: 12px 12px 9px;
     text-transform: uppercase;
 }
 
-.nav-label {
-    color: #71819d;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    padding: 0 12px;
-    margin-bottom: 12px;
-}
-
-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
 .nav-btn {
+    width: 100%;
+    border: 0;
     background: transparent;
-    color: #a9b5c9;
-    padding: 13px 14px;
-    border-radius: 9px;
-    text-align: left;
-    font-size: 13px;
+    color: #aeb9cf;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 13px;
+    padding: 12px 13px;
+    border-radius: 10px;
+    margin: 3px 0;
+    text-align: left;
+    font-size: 13px;
     transition: .2s;
 }
 
-.nav-btn:hover {
-    background: rgba(255,255,255,.07);
-    color: white;
+.nav-btn:hover { background: var(--sidebar-light); color: white; }
+.nav-btn.active { background: #635bff; color: white; font-weight: 700; }
+.nav-icon { width: 20px; text-align: center; font-size: 16px; }
+
+.sidebar-bottom { margin-top: auto; }
+
+.help-card {
+    background: #1d2a47;
+    border: 1px solid #2c3a59;
+    border-radius: 13px;
+    padding: 15px;
+    margin: 15px 3px;
 }
 
-.nav-btn.active {
-    color: white;
-    background: linear-gradient(110deg,#3867f5,#2850c8);
-    box-shadow: 0 5px 15px rgba(56,103,245,.25);
-}
+.help-card strong { display: block; font-size: 12px; margin-bottom: 5px; }
+.help-card p { font-size: 11px; line-height: 1.5; color: #aab5ca; }
 
-.nav-icon {
-    width: 20px;
-    text-align: center;
-    font-size: 16px;
-}
-
-.sidebar-bottom {
-    margin-top: auto;
-    border-top: 1px solid rgba(255,255,255,.08);
-    padding-top: 18px;
-}
-
-.sidebar-user {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px;
-}
-
-.avatar {
-    width: 36px;
-    height: 36px;
-    background: linear-gradient(135deg,#3867f5,#19b6c9);
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    color: white;
-    font-weight: 800;
-}
-
-.sidebar-user strong {
-    font-size: 12px;
-}
-
-.sidebar-user small {
+.logout {
     display: block;
-    color: #8291a9;
-    font-size: 10px;
-    margin-top: 4px;
+    width: 100%;
+    padding: 12px;
+    text-align: left;
+    color: #ff9da4;
+    text-decoration: none;
+    font-size: 13px;
+    border-radius: 9px;
 }
-
-/* MAIN */
+.logout:hover { background: #2b263e; }
 
 .main {
-    margin-left: 255px;
-    width: calc(100% - 255px);
+    margin-left: 250px;
     min-height: 100vh;
+    padding: 0 32px 40px;
 }
 
 .topbar {
-    height: 76px;
-    background: white;
-    border-bottom: 1px solid var(--border);
+    min-height: 83px;
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: center;
-    padding: 0 35px;
-    position: sticky;
-    top: 0;
-    z-index: 50;
+    border-bottom: 1px solid var(--border);
+    gap: 20px;
 }
 
-.topbar-left {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-}
+.topbar-left { display: flex; align-items: center; gap: 13px; }
+.page-heading { font-family: Manrope, sans-serif; font-size: 20px; font-weight: 800; }
+.page-subtitle { font-size: 12px; color: var(--muted); margin-top: 3px; }
 
-.topbar h1 {
-    font-size: 19px;
-    font-weight: 800;
-}
+.topbar-right { display: flex; align-items: center; gap: 13px; }
 
-.topbar p {
-    color: var(--muted);
-    font-size: 11px;
-    margin-top: 4px;
-}
-
-.topbar-right {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-}
-
-.date-label {
-    font-size: 12px;
-    color: var(--muted);
-}
-
-.user-badge {
-    width: 38px;
-    height: 38px;
-    background: var(--primary-light);
-    color: var(--primary);
+.user-avatar {
+    width: 39px;
+    height: 39px;
     border-radius: 50%;
     display: grid;
     place-items: center;
+    background: var(--primary-light);
+    color: var(--primary);
     font-weight: 800;
 }
+
+.user-info { font-size: 12px; }
+.user-info strong { display: block; }
+.user-info span { color: var(--muted); font-size: 11px; }
 
 .menu-toggle {
     display: none;
-    background: transparent;
-    font-size: 23px;
+    background: white;
+    border: 1px solid var(--border);
+    padding: 8px 11px;
+    border-radius: 9px;
 }
 
-.content {
-    padding: 30px 35px;
-    max-width: 1600px;
-    margin: auto;
-}
+.content { padding-top: 27px; }
+.view { display: none; }
+.view.active { display: block; }
 
-/* GENERAL */
-
-.page-heading {
+.welcome {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 20px;
     margin-bottom: 25px;
-    gap: 15px;
-    flex-wrap: wrap;
 }
 
-.page-heading h2 {
-    font-size: 20px;
-    font-weight: 800;
-}
-
-.page-heading p {
-    color: var(--muted);
-    font-size: 12px;
-    margin-top: 6px;
-}
+.welcome h2 { font-family: Manrope, sans-serif; font-size: 23px; font-weight: 800; }
+.welcome p { font-size: 13px; color: var(--muted); margin-top: 6px; }
 
 .btn {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 16px;
     background: var(--primary);
     color: white;
-    padding: 11px 17px;
-    border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
     transition: .2s;
 }
+.btn:hover { background: #5048e8; transform: translateY(-1px); }
+.btn-secondary { background: white; color: var(--text); border: 1px solid var(--border); }
+.btn-secondary:hover { background: #f7f8fc; }
+.btn-danger { background: #fff0f1; color: var(--red); }
+.btn-danger:hover { background: #ffe1e3; }
+.btn-small { padding: 7px 10px; font-size: 11px; }
 
-.btn:hover {
-    background: #2850d5;
-    transform: translateY(-1px);
-}
-
-.btn-secondary {
-    background: #eef2f8;
-    color: #53627a;
-    padding: 10px 15px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.btn-danger {
-    background: #fff0f1;
-    color: var(--red);
-    padding: 7px 10px;
-    border-radius: 6px;
-    font-size: 11px;
-}
-
-.btn-edit {
-    background: #edf2ff;
-    color: var(--primary);
-    padding: 7px 10px;
-    border-radius: 6px;
-    font-size: 11px;
-}
-
-.card {
-    background: white;
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 22px;
-    box-shadow: var(--shadow);
-}
-
-.card h3 {
-    font-size: 14px;
-    font-weight: 800;
-}
-
-.muted {
-    color: var(--muted);
-    font-size: 11px;
-}
-
-.grid {
+.stats-grid {
     display: grid;
-    grid-template-columns: repeat(4,1fr);
-    gap: 17px;
-    margin-bottom: 22px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
 }
 
 .stat-card {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+    background: var(--surface);
+    padding: 19px;
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    min-width: 0;
 }
 
-.stat-card p {
-    font-size: 11px;
-    color: var(--muted);
-    font-weight: 600;
-}
-
-.stat-card h2 {
-    font-size: 25px;
-    margin-top: 12px;
-    letter-spacing: -.8px;
-}
-
-.stat-card small {
-    display: block;
-    font-size: 10px;
-    color: var(--muted);
-    margin-top: 8px;
-}
-
+.stat-top { display: flex; justify-content: space-between; align-items: center; }
+.stat-label { color: var(--muted); font-size: 12px; font-weight: 600; }
 .stat-icon {
-    width: 43px;
-    height: 43px;
-    border-radius: 11px;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
     display: grid;
     place-items: center;
-    font-size: 19px;
+    font-size: 16px;
 }
+.purple { background: #eeedff; color: #635bff; }
+.green { background: #e5f8f0; color: #16a675; }
+.orange { background: #fff3e3; color: #e99a38; }
+.blue { background: #e8f3ff; color: #428bd7; }
 
-.blue { background: #edf2ff; color: #3867f5; }
-.green { background: #e8f8f0; color: #16a36a; }
-.orange { background: #fff5e8; color: #e6a23c; }
-.purple { background: #f3edff; color: #8a60dc; }
-.red { background: #fff0f1; color: #e04f5f; }
+.stat-value {
+    font-family: Manrope, sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    margin-top: 15px;
+    overflow-wrap: anywhere;
+}
+.stat-note { color: var(--muted); font-size: 11px; margin-top: 5px; }
 
 .dashboard-grid {
     display: grid;
-    grid-template-columns: 1.6fr 1fr;
-    gap: 18px;
-    margin-bottom: 22px;
+    grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
+    gap: 17px;
+    margin-bottom: 20px;
 }
 
-.chart-container {
-    height: 260px;
-    margin-top: 20px;
-    position: relative;
+.panel {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 20px;
+    min-width: 0;
 }
 
-.table-card {
-    overflow: hidden;
-}
-
-.table-toolbar {
+.panel-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
     margin-bottom: 20px;
-    flex-wrap: wrap;
 }
+.panel-title { font-family: Manrope, sans-serif; font-size: 14px; font-weight: 800; }
+.panel-description { color: var(--muted); font-size: 11px; margin-top: 4px; }
 
-.search-input {
-    border: 1px solid var(--border);
-    background: #fafbfd;
-    border-radius: 8px;
-    padding: 10px 13px;
-    font-size: 12px;
-    outline: none;
-    min-width: 220px;
-}
+.chart-wrap { height: 245px; position: relative; }
 
-.search-input:focus {
-    border-color: var(--primary);
-}
+.table-panel { overflow: hidden; }
+.table-wrap { width: 100%; overflow-x: auto; }
 
-.table-wrap {
-    overflow-x: auto;
-}
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-    white-space: nowrap;
-}
-
+table { width: 100%; border-collapse: collapse; min-width: 600px; }
 th {
     text-align: left;
-    padding: 13px 12px;
-    background: #f8fafd;
-    color: #8390a4;
+    color: var(--muted);
     font-size: 10px;
     text-transform: uppercase;
-    letter-spacing: .6px;
+    letter-spacing: .7px;
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border);
 }
-
 td {
-    padding: 14px 12px;
-    border-bottom: 1px solid #eff2f6;
+    padding: 13px 10px;
+    border-bottom: 1px solid #f0f2f6;
     font-size: 12px;
 }
-
-tbody tr:hover {
-    background: #fafcff;
-}
-
-.empty {
-    text-align: center;
-    color: var(--muted);
-    padding: 30px;
-}
+tbody tr:last-child td { border-bottom: 0; }
 
 .status {
+    display: inline-block;
     padding: 5px 9px;
     border-radius: 20px;
     font-size: 10px;
     font-weight: 700;
-    background: #e8f8f0;
-    color: var(--green);
+    text-transform: capitalize;
 }
+.status-pendente { background: #fff4df; color: #b8791e; }
+.status-concluido, .status-pago { background: #e4f8ef; color: #16865e; }
+.status-cancelado { background: #ffebed; color: #d64e5a; }
+.status-andamento { background: #eaf1ff; color: #4979c8; }
 
-.actions {
+.section-header {
     display: flex;
-    gap: 6px;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+.section-header h2 { font-family: Manrope, sans-serif; font-size: 20px; }
+.section-header p { color: var(--muted); font-size: 12px; margin-top: 5px; }
+
+.toolbar { display: flex; gap: 10px; margin-bottom: 15px; }
+.search {
+    flex: 1;
+    min-width: 150px;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    outline: none;
+    background: white;
+    font-size: 12px;
+}
+.search:focus, .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(99,91,255,.09);
 }
 
-/* MODAL */
+.table-actions { display: flex; gap: 6px; }
 
-.modal {
+.empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 35px 15px;
+    font-size: 12px;
+}
+
+.finance-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.finance-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 19px;
+}
+.finance-card span { font-size: 12px; color: var(--muted); }
+.finance-card strong { display: block; font-size: 22px; margin-top: 10px; font-family: Manrope; }
+
+.notice {
+    background: #fff8e9;
+    border: 1px solid #f5e3bd;
+    border-radius: 11px;
+    padding: 14px 16px;
+    color: #8b682b;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+.modal-backdrop {
+    display: none;
     position: fixed;
     inset: 0;
-    background: rgba(9,18,35,.58);
-    display: grid;
-    place-items: center;
-    z-index: 300;
-    padding: 15px;
-    backdrop-filter: blur(4px);
+    background: rgba(13, 22, 40, .52);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
 }
+.modal-backdrop.open { display: flex; }
 
-.modal.hidden, .chat.hidden {
-    display: none;
-}
-
-.modal-box {
-    background: white;
-    border-radius: 15px;
+.modal {
     width: 100%;
     max-width: 490px;
-    padding: 25px;
     max-height: 90vh;
     overflow-y: auto;
+    background: white;
+    border-radius: 16px;
+    padding: 23px;
     box-shadow: 0 20px 70px rgba(0,0,0,.2);
 }
 
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 22px;
-}
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.modal-header h3 { font-family: Manrope; font-size: 17px; }
+.close-modal { border: 0; background: #f2f3f7; border-radius: 8px; padding: 7px 10px; }
 
-.modal-header h3 {
-    font-size: 17px;
-}
-
-.close-btn {
-    background: #f1f3f7;
-    border-radius: 7px;
-    width: 30px;
-    height: 30px;
-    font-size: 17px;
-    color: #66738a;
-}
-
-.form-group {
-    margin-bottom: 15px;
-}
-
-.form-group label {
-    display: block;
-    font-size: 11px;
-    font-weight: 700;
-    margin-bottom: 7px;
-}
-
-.form-group input, .form-group select, .form-group textarea {
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: 11px; font-weight: 700; color: #586176; }
+.field input, .field select, .field textarea {
     width: 100%;
+    padding: 11px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 12px;
     outline: none;
     font-size: 12px;
-    background: #fbfcfe;
-}
-
-.form-group input:focus, .form-group select:focus {
-    border-color: var(--primary);
-}
-
-.modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 22px;
-}
-
-/* CHAT */
-
-.chat {
-    position: fixed;
-    right: 25px;
-    bottom: 25px;
-    width: 365px;
-    height: 510px;
     background: white;
-    border-radius: 15px;
-    box-shadow: 0 15px 60px rgba(0,0,0,.2);
-    z-index: 200;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
 }
-
-.chat-header {
-    background: var(--dark);
-    color: white;
-    padding: 17px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.chat-header button {
-    color: white;
-    background: transparent;
-    font-size: 18px;
-}
-
-.chat-description {
-    padding: 12px 15px;
-    background: #f6f8fc;
-    color: var(--muted);
-    font-size: 10px;
-}
-
-.chat-messages {
-    flex: 1;
-    padding: 15px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.msg {
-    max-width: 88%;
-    padding: 11px 13px;
-    border-radius: 11px;
-    font-size: 11px;
-    line-height: 1.6;
-    white-space: pre-wrap;
-}
-
-.msg.user {
-    background: var(--primary);
-    color: white;
-    align-self: flex-end;
-    border-bottom-right-radius: 3px;
-}
-
-.msg.prof {
-    background: #f0f3f8;
-    color: var(--text);
-    align-self: flex-start;
-    border-bottom-left-radius: 3px;
-}
-
-.chat-input {
-    display: flex;
-    padding: 12px;
-    border-top: 1px solid var(--border);
-    gap: 8px;
-}
-
-.chat-input input {
-    flex: 1;
-    min-width: 0;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 11px;
-    outline: none;
-    font-size: 11px;
-}
-
-.chat-input button {
-    background: var(--primary);
-    color: white;
-    border-radius: 8px;
-    padding: 0 13px;
-    font-size: 11px;
-    font-weight: 700;
-}
-
-.chat-float {
-    position: fixed;
-    right: 25px;
-    bottom: 25px;
-    width: 53px;
-    height: 53px;
-    border-radius: 50%;
-    background: linear-gradient(135deg,#3867f5,#19b6c9);
-    color: white;
-    font-size: 22px;
-    box-shadow: 0 8px 25px rgba(56,103,245,.35);
-    z-index: 150;
-}
-
-.hidden {
-    display: none !important;
-}
+.field textarea { min-height: 80px; resize: vertical; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 15px; }
 
 .toast {
     position: fixed;
-    right: 25px;
-    top: 90px;
-    background: #17243b;
+    right: 22px;
+    bottom: 22px;
+    background: #17233b;
     color: white;
-    padding: 14px 19px;
-    border-radius: 9px;
+    padding: 13px 18px;
+    border-radius: 10px;
     font-size: 12px;
-    z-index: 500;
+    z-index: 100;
     box-shadow: var(--shadow);
+    opacity: 0;
+    transform: translateY(15px);
+    pointer-events: none;
+    transition: .25s;
+    max-width: 340px;
 }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.error { background: #b83d4a; }
+
+.loading { color: var(--muted); font-size: 12px; padding: 20px; text-align: center; }
 
 @media(max-width:1100px) {
-    .grid { grid-template-columns: repeat(2,1fr); }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
     .dashboard-grid { grid-template-columns: 1fr; }
 }
 
 @media(max-width:760px) {
     .sidebar { transform: translateX(-100%); }
     .sidebar.open { transform: translateX(0); }
-    .main { margin-left: 0; width: 100%; }
+    .main { margin-left: 0; padding: 0 17px 30px; }
     .menu-toggle { display: block; }
-    .topbar { padding: 0 17px; }
-    .content { padding: 22px 15px; }
-    .date-label { display: none; }
-    .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-    .stat-card { padding: 15px; }
-    .stat-card h2 { font-size: 19px; }
-    .stat-icon { width: 34px; height: 34px; font-size: 15px; }
-    .chat { width: calc(100% - 25px); right: 12px; bottom: 12px; height: 75vh; }
+    .topbar { min-height: 72px; }
+    .welcome { align-items: flex-start; flex-direction: column; }
+    .welcome h2 { font-size: 20px; }
+    .stats-grid { gap: 10px; }
+    .stat-card { padding: 14px; }
+    .stat-value { font-size: 19px; }
+    .stat-label { font-size: 11px; }
+    .finance-grid { grid-template-columns: 1fr; }
+    .section-header { align-items: flex-start; flex-direction: column; }
+    .toolbar { flex-direction: column; }
+    .user-info { display: none; }
 }
 
-@media(max-width:400px) {
-    .grid { grid-template-columns: 1fr; }
+@media(max-width:420px) {
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .stat-icon { width: 30px; height: 30px; }
+    .stat-value { font-size: 17px; }
+    .panel { padding: 14px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .field.full { grid-column: auto; }
 }
 </style>
 </head>
 
 <body>
-
 <div class="app">
 
 <aside class="sidebar" id="sidebar">
-    <div class="logo">
-        <h2>🚀 Empreende<span>Já</span></h2>
-        <small>Pixel do Saber</small>
+    <div class="brand">
+        <div class="brand-icon">E</div>
+        <div>
+            <div class="brand-name">EmpreendeJá</div>
+            <div class="brand-sub">PIXEL DO SABER</div>
+        </div>
     </div>
 
-    <div class="nav-label">MENU PRINCIPAL</div>
+    <div class="nav-label">Principal</div>
+    <button class="nav-btn active" data-view="dashboard"><span class="nav-icon">▦</span> Visão geral</button>
+    <button class="nav-btn" data-view="clientes"><span class="nav-icon">♙</span> Clientes</button>
+    <button class="nav-btn" data-view="produtos"><span class="nav-icon">▣</span> Produtos e estoque</button>
+    <button class="nav-btn" data-view="pedidos"><span class="nav-icon">▤</span> Vendas e pedidos</button>
 
-    <nav>
-        <button class="nav-btn active" data-page="dashboard"><span class="nav-icon">▦</span> Dashboard</button>
-        <button class="nav-btn" data-page="clientes"><span class="nav-icon">♙</span> Clientes</button>
-        <button class="nav-btn" data-page="produtos"><span class="nav-icon">▣</span> Produtos</button>
-        <button class="nav-btn" data-page="pedidos"><span class="nav-icon">▤</span> Pedidos</button>
-        <button class="nav-btn" data-page="financeiro"><span class="nav-icon">◈</span> Financeiro</button>
-        <button class="nav-btn" data-page="professor"><span class="nav-icon">✧</span> Professor IA</button>
-    </nav>
+    <div class="nav-label">Gestão</div>
+    <button class="nav-btn" data-view="financeiro"><span class="nav-icon">＄</span> Financeiro</button>
+    <button class="nav-btn" data-view="professor"><span class="nav-icon">✧</span> Professor Empreende</button>
 
     <div class="sidebar-bottom">
-        <div class="sidebar-user">
-            <div class="avatar">PS</div>
-            <div>
-                <strong>Pixel do Saber</strong>
-                <small>Administrador</small>
-            </div>
+        <div class="help-card">
+            <strong>Empreenda com organização</strong>
+            <p>Controle sua operação, acompanhe resultados e tome decisões melhores.</p>
         </div>
+        <a class="logout" href="/sair">↪ &nbsp; Sair do sistema</a>
     </div>
 </aside>
 
 <main class="main">
-
-<header class="topbar">
-    <div class="topbar-left">
-        <button class="menu-toggle" id="menu-toggle">☰</button>
-        <div>
-            <h1 id="page-title">Dashboard</h1>
-            <p>Visão geral da sua empresa</p>
+    <header class="topbar">
+        <div class="topbar-left">
+            <button class="menu-toggle" id="menuToggle">☰</button>
+            <div>
+                <div class="page-heading" id="pageHeading">Visão geral</div>
+                <div class="page-subtitle" id="pageSubtitle">Acompanhe os indicadores da sua empresa.</div>
+            </div>
         </div>
+
+        <div class="topbar-right">
+            <div class="user-avatar" id="avatar">U</div>
+            <div class="user-info">
+                <strong id="userName">{{ nome }}</strong>
+                <span>{{ perfil }}</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="content">
+
+        <!-- DASHBOARD -->
+        <section class="view active" id="view-dashboard">
+            <div class="welcome">
+                <div>
+                    <h2>Olá, {{ nome }}! 👋</h2>
+                    <p>Veja o resumo da sua empresa e acompanhe seu desempenho.</p>
+                </div>
+                <button class="btn" onclick="abrirModal('pedido')">＋ Nova venda</button>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-top"><span class="stat-label">Faturamento</span><span class="stat-icon purple">↗</span></div>
+                    <div class="stat-value" id="statFaturamento">R$ 0,00</div>
+                    <div class="stat-note">Total registrado em vendas</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-top"><span class="stat-label">Clientes</span><span class="stat-icon blue">♙</span></div>
+                    <div class="stat-value" id="statClientes">0</div>
+                    <div class="stat-note">Clientes cadastrados</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-top"><span class="stat-label">Produtos</span><span class="stat-icon orange">▣</span></div>
+                    <div class="stat-value" id="statProdutos">0</div>
+                    <div class="stat-note">Produtos cadastrados</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-top"><span class="stat-label">Resultado</span><span class="stat-icon green">⌁</span></div>
+                    <div class="stat-value" id="statSaldo">R$ 0,00</div>
+                    <div class="stat-note">Faturamento menos despesas</div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">Faturamento mensal</div>
+                            <div class="panel-description">Acompanhe as vendas registradas durante o ano.</div>
+                        </div>
+                    </div>
+                    <div class="chart-wrap"><canvas id="revenueChart"></canvas></div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">Resumo da operação</div>
+                            <div class="panel-description">Indicadores gerais do negócio.</div>
+                        </div>
+                    </div>
+                    <div style="display:grid;gap:18px">
+                        <div>
+                            <div class="stat-label">Pedidos registrados</div>
+                            <div class="stat-value" style="font-size:23px;margin-top:5px" id="statPedidos">0</div>
+                        </div>
+                        <div>
+                            <div class="stat-label">Despesas registradas</div>
+                            <div class="stat-value" style="font-size:23px;margin-top:5px" id="statDespesas">R$ 0,00</div>
+                        </div>
+                        <div>
+                            <div class="stat-label">Saldo operacional</div>
+                            <div class="stat-value" style="font-size:23px;margin-top:5px;color:var(--green)" id="statSaldoResumo">R$ 0,00</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel table-panel">
+                <div class="panel-header">
+                    <div>
+                        <div class="panel-title">Vendas recentes</div>
+                        <div class="panel-description">Últimas movimentações registradas no sistema.</div>
+                    </div>
+                    <button class="btn btn-secondary btn-small" onclick="mudarView('pedidos')">Ver todas</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Cliente</th><th>Produto</th><th>Data</th><th>Valor</th><th>Status</th></tr></thead>
+                        <tbody id="recentOrders"><tr><td colspan="5" class="empty">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- CLIENTES -->
+        <section class="view" id="view-clientes">
+            <div class="section-header">
+                <div><h2>Clientes</h2><p>Cadastre e organize os contatos da sua empresa.</p></div>
+                <button class="btn" onclick="abrirModal('cliente')">＋ Novo cliente</button>
+            </div>
+            <div class="toolbar">
+                <input class="search" id="searchClientes" placeholder="Pesquisar cliente..." oninput="filtrarTabela('clientes')">
+            </div>
+            <div class="panel table-panel">
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Cidade</th><th>Ações</th></tr></thead>
+                        <tbody id="clientesTable"><tr><td colspan="5" class="empty">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- PRODUTOS -->
+        <section class="view" id="view-produtos">
+            <div class="section-header">
+                <div><h2>Produtos e estoque</h2><p>Gerencie produtos, preços, custos e quantidades.</p></div>
+                <button class="btn" onclick="abrirModal('produto')">＋ Novo produto</button>
+            </div>
+            <div class="toolbar">
+                <input class="search" id="searchProdutos" placeholder="Pesquisar produto..." oninput="filtrarTabela('produtos')">
+            </div>
+            <div class="panel table-panel">
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Produto</th><th>Custo</th><th>Preço</th><th>Lucro bruto unitário</th><th>Estoque</th><th>Ações</th></tr></thead>
+                        <tbody id="produtosTable"><tr><td colspan="6" class="empty">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- PEDIDOS -->
+        <section class="view" id="view-pedidos">
+            <div class="section-header">
+                <div><h2>Vendas e pedidos</h2><p>Registre vendas e acompanhe os pedidos realizados.</p></div>
+                <button class="btn" onclick="abrirModal('pedido')">＋ Nova venda</button>
+            </div>
+            <div class="toolbar">
+                <input class="search" id="searchPedidos" placeholder="Pesquisar pedido ou cliente..." oninput="filtrarTabela('pedidos')">
+            </div>
+            <div class="panel table-panel">
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Nº</th><th>Cliente</th><th>Produto</th><th>Quantidade</th><th>Valor</th><th>Data</th><th>Status</th><th>Ações</th></tr></thead>
+                        <tbody id="pedidosTable"><tr><td colspan="8" class="empty">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- FINANCEIRO -->
+        <section class="view" id="view-financeiro">
+            <div class="section-header">
+                <div><h2>Financeiro</h2><p>Acompanhe receitas, despesas e resultado operacional.</p></div>
+                <button class="btn" onclick="abrirModal('despesa')">＋ Nova despesa</button>
+            </div>
+
+            <div class="finance-grid">
+                <div class="finance-card"><span>Faturamento</span><strong id="finReceitas">R$ 0,00</strong></div>
+                <div class="finance-card"><span>Despesas</span><strong id="finDespesas">R$ 0,00</strong></div>
+                <div class="finance-card"><span>Resultado</span><strong id="finSaldo">R$ 0,00</strong></div>
+            </div>
+
+            <div class="toolbar">
+                <input class="search" id="searchDespesas" placeholder="Pesquisar despesa..." oninput="filtrarTabela('despesas')">
+            </div>
+
+            <div class="panel table-panel">
+                <div class="panel-header">
+                    <div><div class="panel-title">Despesas registradas</div><div class="panel-description">Lançamentos financeiros da empresa.</div></div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th>Valor</th><th>Ações</th></tr></thead>
+                        <tbody id="despesasTable"><tr><td colspan="5" class="empty">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- PROFESSOR EMPREENDE -->
+        <section class="view" id="view-professor">
+            <div class="section-header">
+                <div><h2>Professor Empreende</h2><p>Central de apoio e orientação para gestão do negócio.</p></div>
+            </div>
+
+            <div class="notice">
+                <strong>Módulo em configuração:</strong> a integração com um provedor de inteligência artificial ainda não foi conectada. Esta área apresenta a estrutura do futuro assistente; não gera respostas automáticas neste momento.
+            </div>
+
+            <div class="panel">
+                <div style="font-size:35px;margin-bottom:12px">✧</div>
+                <h3 style="font-family:Manrope;margin-bottom:8px">Seu assistente de gestão</h3>
+                <p style="font-size:13px;color:var(--muted);line-height:1.7;max-width:650px">
+                    O Professor Empreende foi planejado para apoiar pequenos negócios em temas como formação de preço, organização financeira, controle de estoque, atendimento e planejamento empresarial.
+                </p>
+                <div style="margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+                    <div style="background:#f7f7ff;padding:15px;border-radius:10px;font-size:12px"><strong>Formação de preço</strong><p style="color:var(--muted);margin-top:5px">Custos, margem e preço de venda.</p></div>
+                    <div style="background:#f7f7ff;padding:15px;border-radius:10px;font-size:12px"><strong>Gestão financeira</strong><p style="color:var(--muted);margin-top:5px">Receitas, despesas e planejamento.</p></div>
+                    <div style="background:#f7f7ff;padding:15px;border-radius:10px;font-size:12px"><strong>Estoque e produção</strong><p style="color:var(--muted);margin-top:5px">Organização de produtos e insumos.</p></div>
+                </div>
+            </div>
+        </section>
+
     </div>
-
-    <div class="topbar-right">
-        <span class="date-label" id="current-date"></span>
-        <div class="user-badge">PS</div>
-    </div>
-</header>
-
-<section class="content" id="content"></section>
-
 </main>
 </div>
 
 <!-- MODAL -->
-<div class="modal hidden" id="modal">
-    <div class="modal-box">
+<div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
         <div class="modal-header">
-            <h3 id="modal-title">Novo cadastro</h3>
-            <button class="close-btn" id="close-modal" type="button">×</button>
+            <h3 id="modalTitle">Novo cadastro</h3>
+            <button class="close-modal" onclick="fecharModal()">✕</button>
         </div>
-        <form id="modal-form">
-            <div id="modal-fields"></div>
+        <form id="recordForm">
+            <div id="modalFields"></div>
             <div class="modal-actions">
-                <button type="button" class="btn-secondary" id="cancel-modal">Cancelar</button>
-                <button type="submit" class="btn">Salvar registro</button>
+                <button type="button" class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+                <button type="submit" class="btn" id="saveButton">Salvar</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- CHAT -->
-<div class="chat hidden" id="chat-professor">
-    <div class="chat-header">
-        <span>✧ Professor IA — EmpreendeJá</span>
-        <button id="close-chat" type="button">×</button>
-    </div>
-    <div class="chat-description">Assistente de gestão da Pixel do Saber</div>
-    <div class="chat-messages" id="chat-messages"></div>
-    <form class="chat-input" id="chat-form">
-        <input type="text" id="chat-input" placeholder="Digite sua pergunta..." autocomplete="off">
-        <button type="submit" id="send-chat">Enviar</button>
-    </form>
-</div>
+<div class="toast" id="toast"></div>
 
-<button class="chat-float" id="chat-float" title="Abrir Professor IA">✧</button>
-<div id="toast" class="toast hidden"></div>
+<script>
+const usuarioNome = {{ nome|tojson }};
+const dados = {
+    clientes: [],
+    produtos: [],
+    pedidos: [],
+    despesas: []
+};
 
+let chart = null;
+let tipoAtual = "";
+let idAtual = null;
+
+const moeda = valor => Number(valor || 0).toLocaleString("pt-BR", {
+    style: "currency", currency: "BRL"
+});
+
+const dataBR = valor => {
+    if (!valor) return "—";
+    const data = new Date(String(valor).slice(0, 10) + "T12:00:00");
+    return isNaN(data) ? valor : data.toLocaleDateString("pt-BR");
+};
+
+function mostrarToast(mensagem, erro = false) {
+    const toast = document.getElementById("toast");
+    toast.textContent = mensagem;
+    toast.className = "toast show" + (erro ? " error" : "");
+    clearTimeout(window.toastTimer);
+    window.toastTimer = setTimeout(() => toast.className = "toast", 3200);
+}
+
+async function api(url, options = {}) {
+    const config = {
+        credentials: "same-origin",
+        ...options,
+        headers: {
+            ...(options.body ? {"Content-Type": "application/json"} : {}),
+            ...(options.headers || {})
+        }
+    };
+
+    const resposta = await fetch(url, config);
+
+    if (resposta.status === 401) {
+        window.location.href = "/login";
+        throw new Error("Sessão expirada.");
+    }
+
+    const tipo = resposta.headers.get("content-type") || "";
+    const resultado = tipo.includes("application/json")
+        ? await resposta.json()
+        : {};
+
+    if (!resposta.ok || resultado.sucesso === false) {
+        throw new Error(resultado.mensagem || "Não foi possível concluir a operação.");
+    }
+
+    return resultado;
+}
+
+function mudarView(nome) {
+    document.querySelectorAll(".view").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("active"));
+
+    const view = document.getElementById("view-" + nome);
+    if (view) view.classList.add("active");
+
+    const botao = document.querySelector(`.nav-btn[data-view="${nome}"]`);
+    if (botao) botao.classList.add("active");
+
+    const titulos = {
+        dashboard: ["Visão geral", "Acompanhe os indicadores da sua empresa."],
+        clientes: ["Clientes", "Gerencie os contatos do seu negócio."],
+        produtos: ["Produtos e estoque", "Controle produtos, custos, preços e quantidades."],
+        pedidos: ["Vendas e pedidos", "Acompanhe as vendas registradas."],
+        financeiro: ["Financeiro", "Controle as despesas e o resultado da empresa."],
+        professor: ["Professor Empreende", "Central de apoio à gestão empresarial."]
+    };
+
+    document.getElementById("pageHeading").textContent = titulos[nome][0];
+    document.getElementById("pageSubtitle").textContent = titulos[nome][1];
+    document.getElementById("sidebar").classList.remove("open");
+
+    if (nome === "clientes") carregarClientes();
+    if (nome === "produtos") carregarProdutos();
+    if (nome === "pedidos") carregarPedidos();
+    if (nome === "financeiro") carregarDespesas();
+}
+
+document.querySelectorAll(".nav-btn").forEach(botao => {
+    botao.addEventListener("click", () => mudarView(botao.dataset.view));
+});
+
+document.getElementById("menuToggle").addEventListener("click", () => {
+    document.getElementById("sidebar").classList.toggle("open");
+});
+
+function statusHTML(status) {
+    const valor = String(status || "pendente").toLowerCase();
+    let classe = "status-pendente";
+
+    if (["concluido", "concluído", "pago"].includes(valor)) classe = "status-concluido";
+    if (["cancelado", "cancelada"].includes(valor)) classe = "status-cancelado";
+    if (["andamento", "em andamento"].includes(valor)) classe = "status-andamento";
+
+    return `<span class="status ${classe}">${escapeHTML(status || "Pendente")}</span>`;
+}
+
+function escapeHTML(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#039;"
+    })[caractere]);
+}
+
+async function carregarDashboard() {
+    try {
+        const resultado = await api("/api/dashboard");
+        const s = resultado.estatisticas || {};
+
+        document.getElementById("statFaturamento").textContent = moeda(s.faturamento);
+        document.getElementById("statClientes").textContent = s.clientes ?? 0;
+        document.getElementById("statProdutos").textContent = s.produtos ?? 0;
+        document.getElementById("statPedidos").textContent = s.pedidos ?? 0;
+        document.getElementById("statDespesas").textContent = moeda(s.despesas);
+        document.getElementById("statSaldo").textContent = moeda(s.saldo);
+        document.getElementById("statSaldoResumo").textContent = moeda(s.saldo);
+
+        document.getElementById("finReceitas").textContent = moeda(s.faturamento);
+        document.getElementById("finDespesas").textContent = moeda(s.despesas);
+        document.getElementById("finSaldo").textContent = moeda(s.saldo);
+
+        renderizarPedidosRecentes(resultado.pedidos_recentes || []);
+        renderizarGrafico(resultado.faturamento_mensal || []);
+    } catch (erro) {
+        mostrarToast(erro.message, true);
+    }
+}
+
+function renderizarPedidosRecentes(lista) {
+    const tbody = document.getElementById("recentOrders");
+
+    if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty">Nenhuma venda registrada ainda.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = lista.map(item => `
+        <tr>
+            <td><strong>${escapeHTML(item.cliente)}</strong></td>
+            <td>${escapeHTML(item.produto)}</td>
+            <td>${dataBR(item.data)}</td>
+            <td><strong>${moeda(item.valor)}</strong></td>
+            <td>${statusHTML(item.status)}</td>
+        </tr>
+    `).join("");
+}
+
+function renderizarGrafico(lista) {
+    const canvas = document.getElementById("revenueChart");
+    if (chart) chart.destroy();
+
+    const meses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+    const valores = Array(12).fill(0);
+
+    lista.forEach(item => {
+        const indice = Number(item.numero_mes) - 1;
+        if (indice >= 0 && indice < 12) valores[indice] = Number(item.faturamento || 0);
+    });
+
+    chart = new Chart(canvas, {
+        type: "line",
+        data: {
+            labels: meses,
+            datasets: [{
+                label: "Faturamento",
+                data: valores,
+                borderColor: "#635bff",
+                backgroundColor: "rgba(99,91,255,.10)",
+                fill: true,
+                tension: .38,
+                borderWidth: 3,
+                pointRadius: 3,
+                pointBackgroundColor: "#635bff"
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: contexto => moeda(contexto.raw)
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: "#eef0f5" },
+                    ticks: { callback: valor => "R$ " + valor }
+                },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+}
+
+// CLIENTES
+async function carregarClientes() {
+    try {
+        dados.clientes = await api("/api/clientes");
+        renderizarClientes();
+    } catch (erro) { mostrarToast(erro.message, true); }
+}
+
+function renderizarClientes() {
+    const tbody = document.getElementById("clientesTable");
+    const lista = filtrarLista(dados.clientes, "searchClientes", ["nome", "email", "telefone", "cidade"]);
+
+    if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty">Nenhum cliente encontrado.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = lista.map(item => `
+        <tr>
+            <td><strong>${escapeHTML(item.nome)}</strong></td>
+            <td>${escapeHTML(item.email || "—")}</td>
+            <td>${escapeHTML(item.telefone || "—")}</td>
+            <td>${escapeHTML(item.cidade || "—")}</td>
+            <td><div class="table-actions">
+                <button class="btn btn-secondary btn-small" onclick="editarRegistro('cliente',${item.id})">Editar</button>
+                <button class="btn btn-danger btn-small" onclick="excluirRegistro('cliente',${item.id})">Excluir</button>
+            </div></td>
+        </tr>
+    `).join("");
+}
+
+// PRODUTOS
+async function carregarProdutos() {
+    try {
+        dados.produtos = await api("/api/produtos");
+        renderizarProdutos();
+    } catch (erro) { mostrarToast(erro.message, true); }
+}
+
+function renderizarProdutos() {
+    const tbody = document.getElementById("produtosTable");
+    const lista = filtrarLista(dados.produtos, "searchProdutos", ["nome"]);
+
+    if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">Nenhum produto encontrado.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = lista.map(item => {
+        const lucro = Number(item.preco || 0) - Number(item.custo || 0);
+        return `
+        <tr>
+            <td><strong>${escapeHTML(item.nome)}</strong></td>
+            <td>${moeda(item.custo)}</td>
+            <td>${moeda(item.preco)}</td>
+            <td style="color:${lucro >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700">${moeda(lucro)}</td>
+            <td>${escapeHTML(item.estoque)}</td>
+            <td><div class="table-actions">
+                <button class="btn btn-secondary btn-small" onclick="editarRegistro('produto',${item.id})">Editar</button>
+                <button class="btn btn-danger btn-small" onclick="excluirRegistro('produto',${item.id})">Excluir</button>
+            </div></td>
+        </tr>`;
+    }).join("");
+}
+
+// PEDIDOS
+async function carregarPedidos() {
+    try {
+        dados.pedidos = await api("/api/pedidos");
+        renderizarPedidos();
+    } catch (erro) { mostrarToast(erro.message, true); }
+}
+
+function renderizarPedidos() {
+    const tbody = document.getElementById("pedidosTable");
+    const lista = filtrarLista(dados.pedidos, "searchPedidos", ["cliente", "produto", "status"]);
+
+    if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty">Nenhuma venda encontrada.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = lista.map(item => `
+        <tr>
+            <td>#${item.id}</td>
+            <td>${escapeHTML(item.cliente)}</td>
+            <td>${escapeHTML(item.produto)}</td>
+            <td>${escapeHTML(item.quantidade)}</td>
+            <td><strong>${moeda(item.valor)}</strong></td>
+            <td>${dataBR(item.data)}</td>
+            <td>${statusHTML(item.status)}</td>
+            <td><button class="btn btn-danger btn-small" onclick="excluirRegistro('pedido',${item.id})">Excluir</button></td>
+        </tr>
+    `).join("");
+}
+
+// DESPESAS
+async function carregarDespesas() {
+    try {
+        dados.despesas = await api("/api/despesas");
+        renderizarDespesas();
+    } catch (erro) { mostrarToast(erro.message, true); }
+}
+
+function renderizarDespesas() {
+    const tbody = document.getElementById("despesasTable");
+    const lista = filtrarLista(dados.despesas, "searchDespesas", ["descricao", "categoria"]);
+
+    if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty">Nenhuma despesa encontrada.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = lista.map(item => `
+        <tr>
+            <td><strong>${escapeHTML(item.descricao)}</strong></td>
+            <td>${escapeHTML(item.categoria || "Geral")}</td>
+            <td>${dataBR(item.data)}</td>
+            <td><strong>${moeda(item.valor)}</strong></td>
+            <td><div class="table-actions">
+                <button class="btn btn-secondary btn-small" onclick="editarRegistro('despesa',${item.id})">Editar</button>
+                <button class="btn btn-danger btn-small" onclick="excluirRegistro('despesa',${item.id})">Excluir</button>
+            </div></td>
+        </tr>
+    `).join("");
+}
+
+function filtrarLista(lista, campo, propriedades) {
+    const termo = (document.getElementById(campo)?.value || "").toLowerCase().trim();
+    if (!termo) return lista;
+
+    return lista.filter(item =>
+        propriedades.some(prop => String(item[prop] || "").toLowerCase().includes(termo))
+    );
+}
+
+function filtrarTabela(tipo) {
+    if (tipo === "clientes") renderizarClientes();
+    if (tipo === "produtos") renderizarProdutos();
+    if (tipo === "pedidos") renderizarPedidos();
+    if (tipo === "despesas") renderizarDespesas();
+}
+
+// MODAIS E FORMULÁRIOS
+function campo(nome, rotulo, tipo = "text", valor = "", obrigatorio = false, opcoes = null) {
+    const required = obrigatorio ? "required" : "";
+    const full = tipo === "textarea" ? "full" : "";
+
+    if (tipo === "select") {
+        return `<div class="field ${full}">
+            <label>${rotulo}</label>
+            <select name="${nome}" ${required}>
+                ${opcoes.map(op => `<option value="${escapeHTML(op.value)}" ${String(valor) === String(op.value) ? "selected" : ""}>${escapeHTML(op.label)}</option>`).join("")}
+            </select>
+        </div>`;
+    }
+
+    if (tipo === "textarea") {
+        return `<div class="field full"><label>${rotulo}</label><textarea name="${nome}" ${required}>${escapeHTML(valor)}</textarea></div>`;
+    }
+
+    return `<div class="field"><label>${rotulo}</label><input type="${tipo}" name="${nome}" value="${escapeHTML(valor)}" ${required} ${tipo === "number" ? 'min="0" step="0.01"' : ""}></div>`;
+}
+
+async function abrirModal(tipo, registro = null) {
+    tipoAtual = tipo;
+    idAtual = registro ? registro.id : null;
+
+    const campos = document.getElementById("modalFields");
+    const titulo = document.getElementById("modalTitle");
+
+    if (tipo === "cliente") {
+        titulo.textContent = registro ? "Editar cliente" : "Novo cliente";
+        campos.innerHTML = `<div class="form-grid">
+            ${campo("nome", "Nome completo", "text", registro?.nome || "", true)}
+            ${campo("email", "E-mail", "email", registro?.email || "")}
+            ${campo("telefone", "Telefone", "text", registro?.telefone || "")}
+            ${campo("cidade", "Cidade", "text", registro?.cidade || "")}
+        </div>`;
+    }
+
+    if (tipo === "produto") {
+        titulo.textContent = registro ? "Editar produto" : "Novo produto";
+        campos.innerHTML = `<div class="form-grid">
+            ${campo("nome", "Nome do produto", "text", registro?.nome || "", true)}
+            ${campo("custo", "Custo unitário (R$)", "number", registro?.custo ?? 0, true)}
+            ${campo("preco", "Preço de venda (R$)", "number", registro?.preco ?? 0, true)}
+            ${campo("quantidade", "Quantidade em estoque", "number", registro?.estoque ?? 0, true)}
+        </div>`;
+    }
+
+    if (tipo === "pedido") {
+        await carregarClientes();
+        await carregarProdutos();
+
+        if (!dados.clientes.length || !dados.produtos.length) {
+            mostrarToast("Cadastre pelo menos um cliente e um produto antes de registrar uma venda.", true);
+            return;
+        }
+
+        titulo.textContent = "Registrar nova venda";
+
+        const clientesOptions = dados.clientes.map(c => ({value: c.nome, label: c.nome}));
+        const produtosOptions = dados.produtos.map(p => ({
+            value: p.nome,
+            label: `${p.nome} — estoque: ${p.estoque}`
+        }));
+
+        campos.innerHTML = `<div class="form-grid">
+            ${campo("cliente", "Cliente", "select", "", true, clientesOptions)}
+            ${campo("produto", "Produto", "select", "", true, produtosOptions)}
+            ${campo("quantidade", "Quantidade", "number", 1, true)}
+            ${campo("status", "Status", "select", "pendente", true, [
+                {value:"pendente",label:"Pendente"},
+                {value:"andamento",label:"Em andamento"},
+                {value:"concluido",label:"Concluído"},
+                {value:"cancelado",label:"Cancelado"}
+            ])}
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:5px">O valor da venda será calculado automaticamente pelo preço cadastrado no produto. O estoque será atualizado após o registro.</p>`;
+    }
+
+    if (tipo === "despesa") {
+        titulo.textContent = registro ? "Editar despesa" : "Nova despesa";
+        campos.innerHTML = `<div class="form-grid">
+            ${campo("descricao", "Descrição", "text", registro?.descricao || "", true)}
+            ${campo("categoria", "Categoria", "text", registro?.categoria || "Geral")}
+            ${campo("valor", "Valor (R$)", "number", registro?.valor ?? "", true)}
+            ${campo("data", "Data", "date", registro?.data || new Date().toISOString().slice(0,10), true)}
+        </div>`;
+    }
+
+    document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function editarRegistro(tipo, id) {
+    const mapa = {
+        cliente: dados.clientes,
+        produto: dados.produtos,
+        despesa: dados.despesas
+    };
+    const registro = (mapa[tipo] || []).find(item => Number(item.id) === Number(id));
+    if (registro) abrirModal(tipo, registro);
+}
+
+function fecharModal() {
+    document.getElementById("modalBackdrop").classList.remove("open");
+    document.getElementById("recordForm").reset();
+    tipoAtual = "";
+    idAtual = null;
+}
+
+document.getElementById("modalBackdrop").addEventListener("click", evento => {
+    if (evento.target.id === "modalBackdrop") fecharModal();
+});
+
+document.getElementById("recordForm").addEventListener("submit", async evento => {
+    evento.preventDefault();
+
+    const formulario = new FormData(evento.target);
+    const dadosForm = Object.fromEntries(formulario.entries());
+
+    try {
+        let endpoint = "";
+        let metodo = idAtual ? "PUT" : "POST";
+
+        if (tipoAtual === "cliente") endpoint = "/api/clientes";
+        if (tipoAtual === "produto") endpoint = "/api/produtos";
+        if (tipoAtual === "pedido") endpoint = "/api/pedidos";
+        if (tipoAtual === "despesa") endpoint = "/api/despesas";
+
+        if (idAtual) endpoint += "/" + idAtual;
+
+        await api(endpoint, {
+            method: metodo,
+            body: JSON.stringify(dadosForm)
+        });
+
+        fecharModal();
+        mostrarToast("Operação realizada com sucesso.");
+
+        await atualizarTudo();
+    } catch (erro) {
+        mostrarToast(erro.message, true);
+    }
+});
+
+async function excluirRegistro(tipo, id) {
+    const nomes = {
+        cliente: "cliente",
+        produto: "produto",
+        pedido: "venda",
+        despesa: "despesa"
+    };
+
+    if (!confirm(`Deseja realmente excluir este registro (${nomes[tipo]})?`)) return;
+
+    const endpoints = {
+        cliente: "/api/clientes/",
+        produto: "/api/produtos/",
+        pedido: "/api/pedidos/",
+        despesa: "/api/despesas/"
+    };
+
+    try {
+        await api(endpoints[tipo] + id, {method: "DELETE"});
+        mostrarToast("Registro excluído.");
+        await atualizarTudo();
+    } catch (erro) {
+        mostrarToast(erro.message, true);
+    }
+}
+
+async function atualizarTudo() {
+    await carregarDashboard();
+
+    const viewAtiva = document.querySelector(".view.active")?.id.replace("view-", "");
+    if (viewAtiva === "clientes") await carregarClientes();
+    if (viewAtiva === "produtos") await carregarProdutos();
+    if (viewAtiva === "pedidos") await carregarPedidos();
+    if (viewAtiva === "financeiro") await carregarDespesas();
+}
+
+document.getElementById("avatar").textContent =
+    (usuarioNome || "U").trim().charAt(0).toUpperCase();
+
+carregarDashboard();
+</script>
 </body>
 </html>
