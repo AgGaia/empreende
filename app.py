@@ -778,12 +778,36 @@ def api_dashboard():
                     AND ativo = TRUE
                 ) AS produtos,
 
-                (
+               (
                     SELECT COUNT(*)
                     FROM pedidos
                     WHERE empresa_id = %s
                     AND LOWER(status) NOT IN ('cancelado', 'cancelada')
                 ) AS vendas,
+
+                (
+                    SELECT COUNT(*)
+                    FROM pedidos
+                    WHERE empresa_id = %s
+                    AND LOWER(status) NOT IN ('cancelado', 'cancelada')
+                ) AS pedidos,
+
+                (
+                    SELECT COALESCE(SUM(valor), 0)
+                    FROM despesas
+                    WHERE empresa_id = %s
+                ) AS despesas,
+
+                (
+                    SELECT COALESCE(SUM(total), 0)
+                    FROM pedidos
+                    WHERE empresa_id = %s
+                    AND LOWER(status) NOT IN ('cancelado', 'cancelada')
+                ) - (
+                   SELECT COALESCE(SUM(valor), 0)
+                   FROM despesas
+                   WHERE empresa_id = %s
+                ) AS saldo,
 
                 (
                     SELECT COALESCE(SUM(total), 0)
