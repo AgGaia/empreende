@@ -820,6 +820,10 @@ def api_dashboard():
                 empresa_id,
                 empresa_id,
                 empresa_id,
+                empresa_id,
+                empresa_id,
+                empresa_id,
+                empresa_id,
                 empresa_id
             ),
             fetchone=True
