@@ -1183,7 +1183,7 @@ async function abrirModal(tipo, registro = null) {
         </div>
         <p style="font-size:11px;color:var(--muted);margin-top:5px">O valor da venda será calculado automaticamente pelo preço cadastrado no produto. O estoque será atualizado após o registro.</p>`;
     }
-    }
+    
     if (tipo === "despesa") {
         titulo.textContent = registro ? "Editar despesa" : "Nova despesa";
         campos.innerHTML = `<div class="form-grid">
