@@ -1133,7 +1133,7 @@ async function abrirModal(tipo, registro = null) {
             ${campo("nome", "Nome do produto", "text", registro?.nome || "", true)}
             ${campo("custo", "Custo unitário (R$)", "number", registro?.custo ?? 0, true)}
             ${campo("preco", "Preço de venda (R$)", "number", registro?.preco ?? 0, true)}
-            ${campo("quantidade", "Quantidade em estoque", "number", registro?.estoque ?? 0, true)}
+            ${campo("estoque", "Quantidade em estoque", "number", registro?.estoque ?? 0, true)}
         </div>`;
     }
 
