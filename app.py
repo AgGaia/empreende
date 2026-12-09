@@ -1516,7 +1516,67 @@ def api_pedidos():
             "Não foi possível registrar a venda.",
             500
         )
+@app.route("/api/pedidos/<int:pedido_id>", methods=["PUT"])
+@login_required
+def api_editar_pedido(pedido_id):
+    empresa_id = session["empresa_id"]
+    dados = dados_json()
+    novo_status = dados.get("status")
 
+    if not novo_status:
+        return resposta_erro("Informe o novo status.")
+
+    try:
+        with transaction():
+            pedido = executar(
+                """
+                SELECT * FROM pedidos
+                WHERE id = %s AND empresa_id = %s
+                FOR UPDATE
+                """,
+                (pedido_id, empresa_id),
+                fetchone=True
+            )
+            if not pedido:
+                return resposta_erro("Pedido não encontrado.", 404)
+
+            status_antigo = str(pedido["status"] or "").lower()
+            status_novo = str(novo_status).lower()
+
+            # Se cancelou uma venda que estava valendo, devolve o estoque
+            if status_novo in ("cancelado", "cancelada") and status_antigo not in ("cancelado", "cancelada"):
+                executar(
+                    """
+                    UPDATE produtos SET estoque = estoque + %s
+                    WHERE id = %s AND empresa_id = %s
+                    """,
+                    (pedido["quantidade"], pedido["produto_id"], empresa_id)
+                )
+
+            # Se descancelou, tira o estoque de novo
+            if status_antigo in ("cancelado", "cancelada") and status_novo not in ("cancelado", "cancelada"):
+                executar(
+                    """
+                    UPDATE produtos SET estoque = estoque - %s
+                    WHERE id = %s AND empresa_id = %s
+                    """,
+                    (pedido["quantidade"], pedido["produto_id"], empresa_id)
+                )
+
+            atualizado = executar(
+                """
+                UPDATE pedidos SET status = %s
+                WHERE id = %s AND empresa_id = %s
+                RETURNING *
+                """,
+                (novo_status, pedido_id, empresa_id),
+                fetchone=True
+            )
+
+        return jsonify(atualizado)
+    except Exception:
+        logger.exception("Erro ao editar pedido.")
+        return resposta_erro("Não foi possível atualizar o status.", 500)
 
 # ============================================================
 # API: RELATÓRIOS FINANCEIROS
