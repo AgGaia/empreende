@@ -756,10 +756,10 @@ const moeda = valor => Number(valor || 0).toLocaleString("pt-BR", {
 
 const dataBR = valor => {
     if (!valor) return "—";
-    const data = new Date(String(valor).slice(0, 10) + "T12:00:00");
-    return isNaN(data) ? valor : data.toLocaleDateString("pt-BR");
+    const data = new Date(valor);
+    if (isNaN(data)) return valor;
+    return data.toLocaleDateString("pt-BR") + " " + data.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"});
 };
-
 function mostrarToast(mensagem, erro = false) {
     const toast = document.getElementById("toast");
     toast.textContent = mensagem;
@@ -1035,7 +1035,7 @@ function renderizarPedidos() {
             <td>${escapeHTML(item.produto)}</td>
             <td>${escapeHTML(item.quantidade)}</td>
             <td><strong>${moeda(item.total)}</strong></td>
-            <td>${dataBR(item.data_venda || item.criado_em)}</td>
+            <td>${dataBR(item.criado_em || item.data_venda)}</td>
             <td>${statusHTML(item.status)}</td>
             <td><button class="btn btn-danger btn-small" onclick="excluirRegistro('pedido',${item.id})">Excluir</button></td>
         </tr>
