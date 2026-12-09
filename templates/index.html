@@ -1122,12 +1122,12 @@ async function abrirModal(tipo, registro = null) {
 
     if (tipo === "cliente") {
         titulo.textContent = registro ? "Editar cliente" : "Novo cliente";
-        campos.innerHTML = <div class="form-grid">
+        campos.innerHTML = `<div class="form-grid">
             ${campo("nome", "Nome completo", "text", registro?.nome || "", true)}
             ${campo("email", "E-mail", "email", registro?.email || "")}
             ${campo("telefone", "Telefone", "text", registro?.telefone || "")}
             ${campo("cidade", "Cidade", "text", registro?.cidade || "")}
-        </div>;
+        </div>';
     }
 
     if (tipo === "produto") {
@@ -1137,7 +1137,7 @@ async function abrirModal(tipo, registro = null) {
             ${campo("custo", "Custo unitário (R$)", "number", registro?.custo ?? 0, true)}
             ${campo("preco", "Preço de venda (R$)", "number", registro?.preco ?? 0, true)}
             ${campo("estoque", "Quantidade em estoque", "number", registro?.estoque ?? 0, true)}
-        </div>`;
+        </div>';
     }
 
     if (tipo === "pedido") {
