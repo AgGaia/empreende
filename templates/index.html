@@ -1148,15 +1148,15 @@ async function abrirModal(tipo, registro = null) {
 
         titulo.textContent = "Registrar nova venda";
 
-        const clientesOptions = dados.clientes.map(c => ({value: c.nome, label: c.nome}));
+        const clientesOptions = dados.clientes.map(c => ({value: c.id, label: c.nome}));
         const produtosOptions = dados.produtos.map(p => ({
-            value: p.nome,
-            label: `${p.nome} — estoque: ${p.estoque}`
+            value: p.id,
+            label: `${p.nome} — estoque: ${p.estoque}`    
         }));
 
         campos.innerHTML = `<div class="form-grid">
-            ${campo("cliente", "Cliente", "select", "", true, clientesOptions)}
-            ${campo("produto", "Produto", "select", "", true, produtosOptions)}
+            ${campo("cliente_id", "Cliente", "select", "", true, clientesOptions)}
+            ${campo("produto_id", "Produto", "select", "", true, produtosOptions)}
             ${campo("quantidade", "Quantidade", "number", 1, true)}
             ${campo("status", "Status", "select", "pendente", true, [
                 {value:"pendente",label:"Pendente"},
