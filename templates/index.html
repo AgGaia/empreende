@@ -1037,7 +1037,10 @@ function renderizarPedidos() {
             <td><strong>${moeda(item.total)}</strong></td>
             <td>${dataBR(item.criado_em || item.data_venda)}</td>
             <td>${statusHTML(item.status)}</td>
-            <td><button class="btn btn-danger btn-small" onclick="excluirRegistro('pedido',${item.id})">Excluir</button></td>
+           <td><div class="table-actions">
+    <button class="btn btn-secondary btn-small" onclick="editarRegistro('pedido',${item.id})">Editar</button>
+    <button class="btn btn-danger btn-small" onclick="excluirRegistro('pedido',${item.id})">Excluir</button>
+</div></td>
         </tr>
     `).join("");
 }
@@ -1138,6 +1141,20 @@ async function abrirModal(tipo, registro = null) {
     }
 
     if (tipo === "pedido") {
+        if (tipo === "pedido") {
+    if (registro) {
+        titulo.textContent = "Editar status da venda #" + registro.id;
+        campos.innerHTML = `<div class="form-grid">
+            ${campo("status", "Status", "select", registro.status, true, [
+                {value:"pendente", label:"Pendente"},
+                {value:"andamento", label:"Em andamento"},
+                {value:"concluido", label:"Concluído"},
+                {value:"cancelado", label:"Cancelado"}
+            ])}
+        </div>`;
+        document.getElementById("modalBackdrop").classList.add("open");
+        return;
+    }
         await carregarClientes();
         await carregarProdutos();
 
@@ -1182,11 +1199,12 @@ async function abrirModal(tipo, registro = null) {
 }
 
 function editarRegistro(tipo, id) {
-    const mapa = {
-        cliente: dados.clientes,
-        produto: dados.produtos,
-        despesa: dados.despesas
-    };
+const mapa = {
+    cliente: dados.clientes,
+    produto: dados.produtos,
+    despesa: dados.despesas,
+    pedido: dados.pedidos
+};
     const registro = (mapa[tipo] || []).find(item => Number(item.id) === Number(id));
     if (registro) abrirModal(tipo, registro);
 }
