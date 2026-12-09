@@ -1002,7 +1002,7 @@ function renderizarProdutos() {
             <td>${moeda(item.custo)}</td>
             <td>${moeda(item.preco)}</td>
             <td style="color:${lucro >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700">${moeda(lucro)}</td>
-            <<td>${Number(item.estoque)}</td>
+           <td>${Number(item.estoque)}</td>
             <td><div class="table-actions">
                 <button class="btn btn-secondary btn-small" onclick="editarRegistro('produto',${item.id})">Editar</button>
                 <button class="btn btn-danger btn-small" onclick="excluirRegistro('produto',${item.id})">Excluir</button>
@@ -1127,7 +1127,7 @@ async function abrirModal(tipo, registro = null) {
             ${campo("email", "E-mail", "email", registro?.email || "")}
             ${campo("telefone", "Telefone", "text", registro?.telefone || "")}
             ${campo("cidade", "Cidade", "text", registro?.cidade || "")}
-        </div>';
+        </div>`;
     }
 
     if (tipo === "produto") {
@@ -1137,7 +1137,7 @@ async function abrirModal(tipo, registro = null) {
             ${campo("custo", "Custo unitário (R$)", "number", registro?.custo ?? 0, true)}
             ${campo("preco", "Preço de venda (R$)", "number", registro?.preco ?? 0, true)}
             ${campo("estoque", "Quantidade em estoque", "number", registro?.estoque ?? 0, true)}
-        </div>';
+        </div>`;
     }
 
     if (tipo === "pedido") {
