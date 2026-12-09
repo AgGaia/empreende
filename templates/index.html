@@ -1002,7 +1002,7 @@ function renderizarProdutos() {
             <td>${moeda(item.custo)}</td>
             <td>${moeda(item.preco)}</td>
             <td style="color:${lucro >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700">${moeda(lucro)}</td>
-            <td>${escapeHTML(item.estoque)}</td>
+            <<td>${Number(item.estoque)}</td>
             <td><div class="table-actions">
                 <button class="btn btn-secondary btn-small" onclick="editarRegistro('produto',${item.id})">Editar</button>
                 <button class="btn btn-danger btn-small" onclick="excluirRegistro('produto',${item.id})">Excluir</button>
@@ -1033,7 +1033,7 @@ function renderizarPedidos() {
             <td>#${item.id}</td>
             <td>${escapeHTML(item.cliente)}</td>
             <td>${escapeHTML(item.produto)}</td>
-            <td>${escapeHTML(item.quantidade)}</td>
+            <td>${Number(item.quantidade)}</td>
             <td><strong>${moeda(item.total)}</strong></td>
             <td>${dataBR(item.criado_em || item.data_venda)}</td>
             <td>${statusHTML(item.status)}</td>
