@@ -1034,8 +1034,8 @@ function renderizarPedidos() {
             <td>${escapeHTML(item.cliente)}</td>
             <td>${escapeHTML(item.produto)}</td>
             <td>${escapeHTML(item.quantidade)}</td>
-            <td><strong>${moeda(item.valor)}</strong></td>
-            <td>${dataBR(item.data)}</td>
+            <td><strong>${moeda(item.total)}</strong></td>
+            <td>${dataBR(item.data_venda || item.criado_em)}</td>
             <td>${statusHTML(item.status)}</td>
             <td><button class="btn btn-danger btn-small" onclick="excluirRegistro('pedido',${item.id})">Excluir</button></td>
         </tr>
