@@ -799,15 +799,21 @@ def api_dashboard():
                 ) AS despesas,
 
                 (
-                    SELECT COALESCE(SUM(total), 0)
-                    FROM pedidos
-                    WHERE empresa_id = %s
-                    AND LOWER(status) NOT IN ('cancelado', 'cancelada')
-                ) - (
-                   SELECT COALESCE(SUM(valor), 0)
-                   FROM despesas
-                   WHERE empresa_id = %s
-                ) AS saldo,
+                   (
+    SELECT COALESCE(SUM(total), 0)
+    FROM pedidos
+    WHERE empresa_id = %s
+    AND LOWER(status) NOT IN ('cancelado', 'cancelada')
+) - (
+   SELECT COALESCE(SUM(valor), 0)
+   FROM despesas
+   WHERE empresa_id = %s
+) - (
+   SELECT COALESCE(SUM(quantidade * custo_unitario), 0)
+   FROM pedidos
+   WHERE empresa_id = %s
+   AND LOWER(status) NOT IN ('cancelado', 'cancelada')
+) AS saldo,
 
                 (
                     SELECT COALESCE(SUM(total), 0)
